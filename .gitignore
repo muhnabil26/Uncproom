@@ -1,0 +1,47 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+# All .env variants stay out; the committed template is the exception
+.env.*
+!.env.example
+# Credentials / cookie dumps
+cookies.txt
+# Backup & scratch files
+*.bak
+# Local SQLite leftovers (app runs on MySQL; tests use :memory:)
+database/*.sqlite*
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+# Runtime artifacts (sessions, cache, compiled views, testing dumps)
+/storage/framework/cache/*
+!/storage/framework/cache/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db

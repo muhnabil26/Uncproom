@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+@layer base {
+    html, body {
+        margin: 0;
+        padding: 0;
+    }
+}
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* ═══ UNCP Room — Emerald Green + Academic Gold + Deep Forest ═══ */
+
+    /* ── Primary / Emerald Green ── */
+    --color-primary:           #087A43;
+    --color-primary-hover:     #066536;
+    --color-primary-light:     #E8F5ED;
+    --color-primary-soft:      #D1F2DB;
+    --color-primary-muted:     rgba(8,122,67,0.08);
+    --color-primary-active:    rgba(8,122,67,0.18);
+    --color-primary-tag:       #066536;
+
+    /* ── Secondary / Academic Gold ── */
+    --color-secondary:         #EABF26;
+    --color-secondary-hover:   #D4A915;
+    --color-secondary-light:   #FEF9C3;
+    --color-secondary-muted:   rgba(234,191,38,0.10);
+
+    /* ── Sidebar / Deep Forest ── */
+    --color-sidebar:           #102B22;
+    --color-sidebar-hover:     #1B4032;
+
+    /* ── Backgrounds ── */
+    --color-bg-main:           #F5F8F5;
+    --color-bg-card:           #FFFFFF;
+    --color-bg-elevated:       #FFFFFF;
+
+    /* ── Borders ── */
+    --color-border:            #E0E9E2;
+    --color-border-strong:     rgba(100,117,107,0.30);
+
+    /* ── Text ── */
+    --color-text-primary:      #26352E;
+    --color-text-secondary:    #64756B;
+    --color-text-muted:        #8FA898;
+    --color-text-white:        #FFFFFF;
+
+    /* ── Semantic Status ── */
+    --color-success:           #16A34A;
+    --color-success-bg:        #ECFDF5;
+    --color-warning:           #D99A16;
+    --color-warning-bg:        #FFFBEB;
+    --color-danger:            #DC4545;
+    --color-danger-bg:         #FFF1F2;
+    --color-info:              #3284C7;
+    --color-info-bg:           #EFF6FF;
+}
+
+/* ─── Base reset ─── */
+html { background: transparent; color-scheme: light; }
+body { background: #FFFFFF; color: var(--color-text-primary); margin: 0; padding: 0; }

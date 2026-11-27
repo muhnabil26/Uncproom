@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "laravel-boost": {
+      "type": "local",
+      "command": [
+        "D:\\laragon\\bin\\php\\php-8.4.26-Win32-vs17-x64\\php.exe",
+        "D:\\laragon\\www\\uncok\\artisan",
+        "boost:mcp"
+      ],
+      "cwd": "D:\\laragon\\www\\uncok",
+      "enabled": true,
+      "timeout": 60000
+    }
+  }
+}

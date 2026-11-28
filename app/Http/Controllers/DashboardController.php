@@ -25,16 +25,28 @@ class DashboardController extends Controller
 
     private function adminDashboard(User $user): View
     {
+        // Agregasi kondisional: 1 query menggantikan 6 count terpisah (1 scan vs 6 scan).
+        // Jika nilai status baru ditambahkan pada kolom `reservations.status`,
+        // kolom SUM(...) di bawah ini harus diperbarui mengikuti enum-nya.
+        $agg = Reservation::selectRaw(
+            "COUNT(*) AS total,
+             COALESCE(SUM(status = 'pending'), 0) AS pending,
+             COALESCE(SUM(status = 'approved'), 0) AS approved,
+             COALESCE(SUM(status = 'rejected'), 0) AS rejected,
+             COALESCE(SUM(status = 'cancelled'), 0) AS cancelled,
+             COALESCE(SUM(status = 'expired'), 0) AS expired"
+        )->first();
+
         $stats = [
             'total_buildings' => Building::count(),
             'total_rooms' => Room::count(),
             'total_users' => User::count(),
-            'total_reservations' => Reservation::count(),
-            'pending_reservations' => Reservation::where('status', 'pending')->count(),
-            'approved_reservations' => Reservation::where('status', 'approved')->count(),
-            'rejected_reservations' => Reservation::where('status', 'rejected')->count(),
-            'cancelled_reservations' => Reservation::where('status', 'cancelled')->count(),
-            'expired_reservations' => Reservation::where('status', 'expired')->count(),
+            'total_reservations' => (int) $agg->total,
+            'pending_reservations' => (int) $agg->pending,
+            'approved_reservations' => (int) $agg->approved,
+            'rejected_reservations' => (int) $agg->rejected,
+            'cancelled_reservations' => (int) $agg->cancelled,
+            'expired_reservations' => (int) $agg->expired,
         ];
 
         $recentReservations = Reservation::with(['user', 'room.building'])
@@ -94,13 +106,24 @@ class DashboardController extends Controller
 
     private function dosenDashboard(User $user): View
     {
+        // Agregasi kondisional per user: 1 query menggantikan 6 count terpisah.
+        // Update kolom SUM(...) bila nilai status baru ditambahkan.
+        $agg = Reservation::where('user_id', $user->id)->selectRaw(
+            "COUNT(*) AS total,
+             COALESCE(SUM(status = 'pending'), 0) AS pending,
+             COALESCE(SUM(status = 'approved'), 0) AS approved,
+             COALESCE(SUM(status = 'rejected'), 0) AS rejected,
+             COALESCE(SUM(status = 'cancelled'), 0) AS cancelled,
+             COALESCE(SUM(status = 'expired'), 0) AS expired"
+        )->first();
+
         $stats = [
-            'total_reservations' => Reservation::where('user_id', $user->id)->count(),
-            'pending_reservations' => Reservation::where('user_id', $user->id)->where('status', 'pending')->count(),
-            'approved_reservations' => Reservation::where('user_id', $user->id)->where('status', 'approved')->count(),
-            'rejected_reservations' => Reservation::where('user_id', $user->id)->where('status', 'rejected')->count(),
-            'cancelled_reservations' => Reservation::where('user_id', $user->id)->where('status', 'cancelled')->count(),
-            'expired_reservations' => Reservation::where('user_id', $user->id)->where('status', 'expired')->count(),
+            'total_reservations' => (int) $agg->total,
+            'pending_reservations' => (int) $agg->pending,
+            'approved_reservations' => (int) $agg->approved,
+            'rejected_reservations' => (int) $agg->rejected,
+            'cancelled_reservations' => (int) $agg->cancelled,
+            'expired_reservations' => (int) $agg->expired,
         ];
 
         $recentReservations = Reservation::where('user_id', $user->id)
@@ -114,13 +137,24 @@ class DashboardController extends Controller
 
     private function mahasiswaDashboard(User $user): View
     {
+        // Agregasi kondisional per user: 1 query menggantikan 6 count terpisah.
+        // Update kolom SUM(...) bila nilai status baru ditambahkan.
+        $agg = Reservation::where('user_id', $user->id)->selectRaw(
+            "COUNT(*) AS total,
+             COALESCE(SUM(status = 'pending'), 0) AS pending,
+             COALESCE(SUM(status = 'approved'), 0) AS approved,
+             COALESCE(SUM(status = 'rejected'), 0) AS rejected,
+             COALESCE(SUM(status = 'cancelled'), 0) AS cancelled,
+             COALESCE(SUM(status = 'expired'), 0) AS expired"
+        )->first();
+
         $stats = [
-            'total_reservations' => Reservation::where('user_id', $user->id)->count(),
-            'pending_reservations' => Reservation::where('user_id', $user->id)->where('status', 'pending')->count(),
-            'approved_reservations' => Reservation::where('user_id', $user->id)->where('status', 'approved')->count(),
-            'rejected_reservations' => Reservation::where('user_id', $user->id)->where('status', 'rejected')->count(),
-            'cancelled_reservations' => Reservation::where('user_id', $user->id)->where('status', 'cancelled')->count(),
-            'expired_reservations' => Reservation::where('user_id', $user->id)->where('status', 'expired')->count(),
+            'total_reservations' => (int) $agg->total,
+            'pending_reservations' => (int) $agg->pending,
+            'approved_reservations' => (int) $agg->approved,
+            'rejected_reservations' => (int) $agg->rejected,
+            'cancelled_reservations' => (int) $agg->cancelled,
+            'expired_reservations' => (int) $agg->expired,
         ];
 
         $recentReservations = Reservation::where('user_id', $user->id)

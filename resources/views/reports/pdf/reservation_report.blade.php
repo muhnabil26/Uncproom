@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
@@ -129,7 +129,11 @@
     </table>
     
     <div style="margin-top: 15px; text-align: right; font-size: 10px;">
-        Total: {{ $data->count() }} reservasi
+        @if (!empty($is_truncated))
+            <span style="color: #dc2626; font-weight: bold;">(Data dibatasi: menampilkan {{ $data->count() }} dari {{ $total_count }} total reservasi)</span>
+        @else
+            Total: {{ $data->count() }} reservasi
+        @endif
     </div>
     @endif
 

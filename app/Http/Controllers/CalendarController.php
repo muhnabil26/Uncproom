@@ -65,9 +65,7 @@ class CalendarController extends Controller
 
         $holidays = Holiday::whereBetween('date', [$firstDay, $lastDay])->get();
 
-        $buildings = Room::select('building_id')->distinct()->pluck('building_id')
-            ->map(fn ($id) => Building::find($id))
-            ->filter();
+        $buildings = $this->getBuildingsForFilter();
 
         $days = $this->generateDays($year, $month);
 
@@ -83,14 +81,13 @@ class CalendarController extends Controller
         $schedules = $this->getSchedulesForDate($date);
         $reservations = Reservation::whereDate('reservation_date', $date)
             ->whereIn('status', ['pending', 'approved'])
+            ->with('user')
             ->get();
         $holiday = Holiday::whereDate('date', $date)->first();
 
         Carbon::setLocale('id');
 
-        $buildings = Room::select('building_id')->distinct()->pluck('building_id')
-            ->map(fn ($id) => Building::find($id))
-            ->filter();
+        $buildings = $this->getBuildingsForFilter();
 
         return view('calendar.index', [
             'date' => $date,
@@ -115,9 +112,7 @@ class CalendarController extends Controller
 
         Carbon::setLocale('id');
 
-        $buildings = Room::select('building_id')->distinct()->pluck('building_id')
-            ->map(fn ($id) => Building::find($id))
-            ->filter();
+        $buildings = $this->getBuildingsForFilter();
 
         return view('calendar.index', [
             'dates' => $dates,
@@ -145,7 +140,49 @@ class CalendarController extends Controller
 
     private function getSchedulesForDate(string $date): Collection
     {
-        // Handle both Indonesian (locale-aware) and English day names
+        $mappedDay = $this->mapDayName($date);
+        if ($mappedDay === '') {
+            return collect();
+        }
+
+        return Schedule::where('day', $mappedDay)
+            ->where('is_active', true)
+            ->where('effective_start_date', '<=', $date)
+            ->where('effective_end_date', '>=', $date)
+            ->get();
+    }
+
+    private function getSchedulesForDateRange(array $dates): Collection
+    {
+        $days = collect($dates)
+            ->map(fn ($date) => $this->mapDayName($date))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($days === []) {
+            return collect();
+        }
+
+        // Gabungan 7 query per-tanggal menjadi 1 query range. Ekuivalen:
+        // jadwal masuk hasil ⟺ rentang efektifnya overlap minggu ini
+        // (start <= akhir && end >= awal) && day salah satu hari minggu;
+        // view (calendar/week) memfilter ulang per sel tanggal, sehingga
+        // tampilan tetap identik dengan union query per-tanggal.
+        return Schedule::whereIn('day', $days)
+            ->where('is_active', true)
+            ->where('effective_start_date', '<=', max($dates))
+            ->where('effective_end_date', '>=', min($dates))
+            ->get();
+    }
+
+    /**
+     * Petakan tanggal ke nama hari (Indonesian/English).
+     * Mengembalikan '' bila hari tersebut tidak dipetakan (mis. minggu).
+     */
+    private function mapDayName(string $date): string
+    {
         $carbonDate = Carbon::parse($date);
         $rawDay = $carbonDate->isoFormat('dddd');
         $dayMap = [
@@ -162,27 +199,24 @@ class CalendarController extends Controller
             'friday' => 'jumat', 'Friday' => 'jumat',
             'saturday' => 'sabtu', 'Saturday' => 'sabtu',
         ];
-        $mappedDay = $dayMap[strtolower($rawDay)] ?? '';
-        if (! $mappedDay) {
-            return collect();
-        }
 
-        return Schedule::where('day', $mappedDay)
-            ->where('is_active', true)
-            ->where('effective_start_date', '<=', $date)
-            ->where('effective_end_date', '>=', $date)
-            ->with('room:id,name,code')
-            ->get();
+        return $dayMap[strtolower($rawDay)] ?? '';
     }
 
-    private function getSchedulesForDateRange(array $dates): Collection
+    /**
+     * Daftar gedung untuk dropdown filter (semua view kalender).
+     *
+     * 2 query tetap (pluck + whereIn) menggantikan 1 + B query
+     * (Building::find per id). Urutan dropdown dipertahankan sesuai
+     * urutan pluck sehingga tampilan tidak berubah.
+     */
+    private function getBuildingsForFilter(): Collection
     {
-        $result = collect();
-        foreach ($dates as $date) {
-            $result = $result->merge($this->getSchedulesForDate($date));
-        }
+        $ids = Room::select('building_id')->distinct()->pluck('building_id')->filter();
 
-        return $result->unique('id');
+        return Building::whereIn('id', $ids)->get()
+            ->sortBy(fn (Building $building) => $ids->search($building->id))
+            ->values();
     }
 
     private function generateDays(int $year, int $month): array

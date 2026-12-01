@@ -189,9 +189,13 @@ class DashboardStatisticsTest extends TestCase
         $response->assertSee('Disetujui');
         $response->assertSee('Disetujui oleh admin');
 
-        // Other student cannot view this reservation
+        // Other student can view the detail page read-only, without action buttons
         $otherStudent = $this->makeUser('mahasiswa');
-        $forbiddenResponse = $this->actingAs($otherStudent)->get(route('reservations.show', $reservation));
-        $forbiddenResponse->assertForbidden();
+        $readOnlyResponse = $this->actingAs($otherStudent)->get(route('reservations.show', $reservation));
+        $readOnlyResponse->assertOk();
+        $readOnlyResponse->assertSee('Timeline Riwayat Aktivitas');
+        $readOnlyResponse->assertDontSee('name="status" value="approved"', false);
+        $readOnlyResponse->assertDontSee('name="status" value="rejected"', false);
+        $readOnlyResponse->assertDontSee('name="status" value="cancelled"', false);
     }
 }

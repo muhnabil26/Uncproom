@@ -12,13 +12,14 @@ class ReservationPolicy
         return true;
     }
 
+    /**
+     * Detail reservasi dapat dilihat oleh semua pengguna terautentikasi
+     * (read-only) agar status diterima/ditolak transparan. Aksi approve,
+     * reject, cancel, dan delete tetap dibatasi oleh update()/delete().
+     */
     public function view(User $user, Reservation $reservation): bool
     {
-        if ($user->hasRole('admin')) {
-            return true;
-        }
-
-        return $user->id === $reservation->user_id;
+        return true;
     }
 
     public function create(User $user): bool

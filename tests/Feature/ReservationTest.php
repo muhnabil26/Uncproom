@@ -359,7 +359,7 @@ class ReservationTest extends TestCase
     }
 
     // ── non-admin cannot create via direct API bypass ────────────────────
-    public function test_student_cannot_view_all_reservations_only_their_own_by_default(): void
+    public function test_student_can_list_all_reservations(): void
     {
         $student = $this->makeMahasiswa();
         $admin = $this->makeAdmin();
@@ -375,6 +375,27 @@ class ReservationTest extends TestCase
         $response->assertOk();
         // Both show up since any authenticated user can list all by default per requirement
         $this->assertEquals(2, $response->viewData('reservations')->total());
+    }
+
+    public function test_student_can_view_rejected_reservation_detail_read_only(): void
+    {
+        $owner = $this->makeMahasiswa();
+        $viewer = $this->makeMahasiswa();
+        $reservation = Reservation::factory()->create([
+            'user_id' => $owner->id,
+            'status' => 'rejected',
+            'rejection_reason' => 'Ruangan sedang dipakai',
+        ]);
+
+        $response = $this->actingAs($viewer)
+            ->get(route('reservations.show', $reservation));
+
+        $response->assertOk();
+        $response->assertSee('Ditolak');
+        $response->assertSee('Ruangan sedang dipakai');
+        $response->assertDontSee('name="status" value="approved"', false);
+        $response->assertDontSee('name="status" value="rejected"', false);
+        $response->assertDontSee('name="status" value="cancelled"', false);
     }
 
     // ── form structure: edit page ─────────────────────────────────────

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Models\MasterMahasiswa;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -56,12 +57,27 @@ class StudentRegistrationController
             ]);
         } catch (ValidationException $e) {
             if ($e->errors() && isset($e->errors()['nim'])) {
-                return back()
-                    ->withErrors(['nim' => 'NIM sudah terdaftar. Silakan gunakan NIM lain atau masuk ke akun Anda.'])
-                    ->onlyInput('nim')
-                    ->withInput($request->only(['nama', 'nim', 'fakultas']));
+                return $this->rejectNim('NIM sudah terdaftar. Silakan gunakan NIM lain atau masuk ke akun Anda.', $request);
             }
             throw $e;
+        }
+
+        $masterMahasiswa = MasterMahasiswa::query()->where('nim', $validated['nim'])->first();
+
+        if ($masterMahasiswa === null) {
+            return $this->rejectNim('NIM tidak ditemukan pada data master mahasiswa UNCP. Periksa kembali NIM Anda.', $request);
+        }
+
+        if ($masterMahasiswa->status_mahasiswa === MasterMahasiswa::STATUS_BELUM_DIVERIFIKASI) {
+            return $this->rejectNim('NIM Anda belum diverifikasi oleh admin. Silakan hubungi admin UNCP Room.', $request);
+        }
+
+        if (! $masterMahasiswa->isAktif()) {
+            return $this->rejectNim('Status mahasiswa tidak aktif. Registrasi tidak dapat dilanjutkan.', $request);
+        }
+
+        if (User::query()->where('nim', $validated['nim'])->exists()) {
+            return $this->rejectNim('NIM sudah digunakan akun lain. Silakan gunakan NIM lain atau masuk ke akun Anda.', $request);
         }
 
         // Informatika requires program_studi selection
@@ -99,16 +115,24 @@ class StudentRegistrationController
         } catch (QueryException $e) {
             // Duplicate NIM (race condition) — fall through to error response
             if ($this->isDuplicateKeyError($e)) {
-                return back()
-                    ->withErrors(['nim' => 'NIM sudah terdaftar. Silakan gunakan NIM lain atau masuk ke akun Anda.'])
-                    ->onlyInput('nim')
-                    ->withInput($request->only(['nama', 'nim', 'fakultas']));
+                return $this->rejectNim('NIM sudah terdaftar. Silakan gunakan NIM lain atau masuk ke akun Anda.', $request);
             }
             throw $e;
         }
 
         return redirect()->route('login')
             ->with('success', 'Pendaftaran berhasil! Silakan masuk dengan NIM dan password yang telah dibuat.');
+    }
+
+    /**
+     * Reject registration with a NIM-scoped validation error.
+     */
+    private function rejectNim(string $message, Request $request): RedirectResponse
+    {
+        return back()
+            ->withErrors(['nim' => $message])
+            ->onlyInput('nim')
+            ->withInput($request->only(['nama', 'nim', 'fakultas']));
     }
 
     /** Check whether a QueryException is a unique-key violation on nim. */

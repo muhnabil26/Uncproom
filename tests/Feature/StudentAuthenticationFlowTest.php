@@ -18,6 +18,8 @@ class StudentAuthenticationFlowTest extends TestCase
         parent::setUp();
         $this->seed();
         LoginController::setTestToken(bin2hex(random_bytes(8)));
+        // NIM master aktif untuk NIM dummy yang dipakai skenario registrasi di kelas ini.
+        $this->activateMasterNimRange('9999000000', '9999000200');
     }
 
     // ── new student registration + immediate login ────────────────────────

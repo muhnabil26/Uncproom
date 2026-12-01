@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\MasterMahasiswaController;
 use App\Http\Controllers\Admin\StudentVerificationController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\LoginController;
@@ -160,6 +161,13 @@ Route::middleware(['auth', 'ensure.student.verified', 'must.change.password'])->
         Route::get('/{maintenance_category}/edit', [MaintenanceCategoryController::class, 'edit'])->name('edit');
         Route::put('/{maintenance_category}', [MaintenanceCategoryController::class, 'update'])->name('update');
         Route::delete('/{maintenance_category}', [MaintenanceCategoryController::class, 'destroy'])->name('destroy');
+    });
+
+    // Admin master mahasiswa (NIM) management
+    Route::prefix('admin/master-mahasiswa')->name('admin.master-mahasiswa.')->middleware('role:admin')->group(function () {
+        Route::get('/', [MasterMahasiswaController::class, 'index'])->name('index');
+        Route::post('/import', [MasterMahasiswaController::class, 'import'])->name('import');
+        Route::put('/{masterMahasiswa}/status', [MasterMahasiswaController::class, 'updateStatus'])->name('update-status');
     });
 
     // Admin student verification management

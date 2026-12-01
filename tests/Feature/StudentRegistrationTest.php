@@ -16,6 +16,10 @@ class StudentRegistrationTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        // NIM master aktif untuk NIM dummy yang dipakai skenario registrasi di kelas ini.
+        $this->activateMasterNimRange('9999000000', '9999000200');
+        $this->activateMasterNimRange('9999888800', '9999888900');
+        $this->activateMasterNimRange('2024000000', '2024000100');
     }
 
     // ── page renders ───────────────────────────────────────────────────────

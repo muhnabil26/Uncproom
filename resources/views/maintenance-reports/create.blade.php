@@ -132,7 +132,7 @@ buildingSelect.addEventListener('change', function(){
             const opt = document.createElement('option');
             opt.value = r.id;
             opt.textContent = `${r.name} (${r.code})`;
-            if('{{ old('room_id') }}' == r.id) opt.selected = true;
+            if(@json(old('room_id', '')) == r.id) opt.selected = true;
             roomSelect.appendChild(opt);
         });
     } else {

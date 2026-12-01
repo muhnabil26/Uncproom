@@ -7,7 +7,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StudentVerificationController
@@ -46,24 +45,18 @@ class StudentVerificationController
                 ->with('error', 'Akun ini sudah memiliki status verifikasi.');
         }
 
-        // Generate secure temporary password
-        $tempPassword = Str::random(16);
-        $hashedPassword = \Hash::make($tempPassword);
-
-        DB::transaction(function () use ($user, $hashedPassword) {
+        // Preserve the password created during registration. Approval only changes
+        // the verification status and never generates or overwrites credentials.
+        DB::transaction(function () use ($user) {
             $user->update([
                 'is_verified' => true,
-                'has_password' => true,
-                'must_change_password' => true,
                 'verified_at' => now(),
                 'approved_by' => Auth::id(),
-                'password' => $hashedPassword,
             ]);
         });
 
         return redirect()->back()
             ->with('approval_success', true)
-            ->with('temp_password', $tempPassword)
             ->with('student_name', $user->name)
             ->with('student_nim', $user->nim);
     }

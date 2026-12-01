@@ -12,13 +12,13 @@
 
     <!-- View switcher & filters -->
     <div class="uncp-card p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-        <div class="flex gap-1 bg-[#FFFFFF] rounded-lg p-1">
+        <div class="flex gap-1 bg-[#087A43] rounded-lg p-1">
             <a href="{{ request()->fullUrlWithQuery(['view' => 'month']) }}"
-               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view', 'month')) === 'month' ? 'bg-[#087A43] text-[#102B22] shadow-sm' : 'text-[#8FA898] hover:text-[#102B22]' }}">Bulan</a>
+               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view', 'month')) === 'month' ? 'bg-[#102B22] text-white shadow-sm' : 'text-white hover:bg-white/10' }}">Bulan</a>
             <a href="{{ request()->fullUrlWithQuery(['view' => 'week']) }}"
-               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view')) === 'week' ? 'bg-[#087A43] text-[#102B22] shadow-sm' : 'text-[#8FA898] hover:text-[#102B22]' }}">Minggu</a>
+               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view')) === 'week' ? 'bg-[#102B22] text-white shadow-sm' : 'text-white hover:bg-white/10' }}">Minggu</a>
             <a href="{{ request()->fullUrlWithQuery(['view' => 'day']) }}"
-               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view')) === 'day' ? 'bg-[#087A43] text-[#102B22] shadow-sm' : 'text-[#8FA898] hover:text-[#102B22]' }}">Hari</a>
+               class="px-3 py-1.5 text-sm rounded-md transition-colors {{ ($view ?? request('view')) === 'day' ? 'bg-[#102B22] text-white shadow-sm' : 'text-white hover:bg-white/10' }}">Hari</a>
         </div>
 
         <form method="GET" class="flex flex-wrap gap-2 items-center">

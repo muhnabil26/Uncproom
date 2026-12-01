@@ -75,8 +75,8 @@ class AuthTest extends TestCase
 
     public function test_dashboard_shows_mahasiswa_view(): void
     {
-        $student = User::where('email', 'siti.nur@uncok.ac.id')->first();
-        // Siti Nur has must_change_password=true — should redirect to change-password form
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
+        // Student must change password first — should redirect to change-password form
         $response = $this->actingAs($student)->get('/dashboard');
         $response->assertRedirect(route('auth.change-password.edit'));
 

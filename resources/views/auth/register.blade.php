@@ -43,7 +43,7 @@
                     <svg class="w-4 h-4 text-[#087A43]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Akun Otomatis Aktif
                 </div>
                 <div class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm text-[#EEF5EF] shadow-sm">
-                    <svg class="w-4 h-4 text-[#087A43]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>Password Minimal 12 Karakter
+                    <svg class="w-4 h-4 text-[#087A43]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>Password Minimal 6 Karakter
                 </div>
             </div>
         </div>
@@ -174,7 +174,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                             <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <input type="password" name="password_confirmation" id="password_confirmation" required minlength="12" placeholder="Ulangi password"
+                        <input type="password" name="password_confirmation" id="password_confirmation" required minlength="6" placeholder="Ulangi password"
                             class="w-full pl-11 pr-11 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm placeholder-[#8FA898] focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200">
                         <button type="button" onclick="togglePassword('password_confirmation', this)"
                             class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-white/55 hover:text-[#102B22] transition-colors">

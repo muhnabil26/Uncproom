@@ -34,8 +34,10 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_student_login_requires_password(): void
     {
+        $student = $this->createApprovedStudent();
+
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
+            'nim' => $student->nim,
         ]);
         $response->assertSessionHasErrors('password');
         $this->assertGuest();
@@ -43,8 +45,10 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_wrong_password_gives_generic_error(): void
     {
+        $student = $this->createApprovedStudent();
+
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
+            'nim' => $student->nim,
             'password' => 'wrong-password-here',
         ]);
         $response->assertSessionHasErrors('nim');
@@ -52,15 +56,17 @@ class StudentLoginSecurityTest extends TestCase
         $this->assertTrue(
             str_contains((string) $errors[0], 'Kredensial')
             || str_contains((string) $errors[0], 'belum terdaftar'),
-            'Expected generic message, got: ' . ($errors[0] ?? '')
+            'Expected generic message, got: '.($errors[0] ?? '')
         );
         $this->assertGuest();
     }
 
     public function test_nonexistent_nim_gives_same_generic_error(): void
     {
+        $student = $this->createApprovedStudent();
+
         $responseExisting = $this->post(route('login'), [
-            'nim' => '2024000001',
+            'nim' => $student->nim,
             'password' => 'wrong-password-here',
         ]);
         $responseExisting->assertSessionHasErrors('nim');
@@ -77,12 +83,16 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_pending_student_cannot_login_redirect_to_pending(): void
     {
-        $pending = User::where('nim', '2404411270')->first();
+        $pending = User::factory()->pending()->create([
+            'nim' => '9999000091',
+            'role_id' => 3,
+            'is_active' => true,
+        ]);
         $this->assertNotNull($pending);
-        $this->assertNull($pending->is_verified);
+        $this->assertTrue($pending->is_verified === null);
 
         $response = $this->post(route('login'), [
-            'nim' => '2404411270',
+            'nim' => '9999000091',
             'password' => 'anything',
         ]);
         $response->assertRedirect(route('auth.registration.pending'));
@@ -136,14 +146,14 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_verified_student_can_login_with_temp_password(): void
     {
-        $student = User::where('nim', '2024000001')->first();
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
         $this->assertNotNull($student);
         $this->assertTrue($student->isAuthenticatedAccount());
         $this->assertTrue($student->must_change_password);
 
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
         $response->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($student);
@@ -151,14 +161,14 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_login_does_not_mutate_identity_fields(): void
     {
-        $student = User::where('nim', '2024000001')->first();
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
         $originalName = $student->name;
         $originalFakultas = $student->fakultas;
         $originalKonsentrasi = $student->konsentrasi;
 
         $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
 
         $student->refresh();
@@ -178,23 +188,15 @@ class StudentLoginSecurityTest extends TestCase
         $this->assertNull(User::where('nim', '0000000000')->first());
     }
 
-    public function test_demo_accounts_still_locked(): void
-    {
-        foreach (['2404411270', '2404411271', '2404411272'] as $nim) {
-            $response = $this->post(route('login'), ['nim' => $nim, 'password' => 'anypass']);
-            $response->assertRedirect(route('auth.registration.pending'));
-            $this->assertGuest();
-        }
-    }
-
     // ── session security ───────────────────────────────────────────────────
 
     public function test_session_regenerated_after_success(): void
     {
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
         $sessionIdBefore = session()->getId();
         $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
         $sessionIdAfter = session()->getId();
         $this->assertNotEquals($sessionIdBefore, $sessionIdAfter);
@@ -202,11 +204,11 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_failed_attempt_counter_increments(): void
     {
-        $student = User::where('nim', '2024000001')->first();
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
         $before = $student->failed_login_attempts;
 
         $this->post(route('login'), [
-            'nim' => '2024000001',
+            'nim' => $student->nim,
             'password' => 'wrong-password',
         ]);
 
@@ -216,12 +218,12 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_successful_login_resets_failed_attempts(): void
     {
-        $student = User::where('nim', '2024000001')->first();
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
         $student->update(['failed_login_attempts' => 5]);
 
         $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
 
         $student->refresh();
@@ -274,10 +276,12 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_different_ip_same_nim_triggers_combined_rate_limit(): void
     {
+        $student = $this->createApprovedStudent();
+
         for ($i = 0; $i < 5; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '1.2.3.' . ($i + 1)])
+            $this->withServerVariables(['REMOTE_ADDR' => '1.2.3.'.($i + 1)])
                 ->post(route('login'), [
-                    'nim' => '2024000001',
+                    'nim' => $student->nim,
                     'password' => 'wrong-password',
                 ]);
         }
@@ -285,7 +289,7 @@ class StudentLoginSecurityTest extends TestCase
         // Should now be rate limited regardless of IP
         $blocked = $this->withServerVariables(['REMOTE_ADDR' => '9.9.9.9'])
             ->post(route('login'), [
-                'nim' => '2024000001',
+                'nim' => $student->nim,
                 'password' => 'wrong-password',
             ]);
         $blocked->assertSessionHasErrors('nim');
@@ -294,18 +298,21 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_different_nims_have_separate_counters(): void
     {
+        $first = $this->createApprovedStudent();
+        $second = $this->createApprovedStudent();
+
         // Exhaust limit for NIM A
         for ($i = 0; $i < 5; $i++) {
             $this->post(route('login'), [
-                'nim' => '2024000001',
+                'nim' => $first->nim,
                 'password' => 'wrong-password',
             ]);
         }
 
         // NIM B should still work (different isolated counter)
         $responseB = $this->post(route('login'), [
-            'nim' => '2024000002',
-            'password' => 'testpass',
+            'nim' => $second->nim,
+            'password' => 'wrong-password',
         ]);
         // Will fail due to wrong password but NOT due to rate limit
         $responseB->assertSessionHasErrors('nim');
@@ -319,9 +326,11 @@ class StudentLoginSecurityTest extends TestCase
 
     public function test_forced_password_change_redirect_after_approval_login(): void
     {
+        $student = $this->createApprovedStudent(['must_change_password' => true]);
+
         $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
         $this->assertAuthenticated();
 

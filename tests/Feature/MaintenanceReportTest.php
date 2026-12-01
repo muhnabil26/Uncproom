@@ -56,6 +56,25 @@ class MaintenanceReportTest extends TestCase
         ], $overrides));
     }
 
+    public function test_create_page_renders_old_room_id_safely(): void
+    {
+        $student = $this->makeUser('mahasiswa');
+        $building = Building::factory()->create();
+        $room = Room::factory()->create(['building_id' => $building->id]);
+
+        $response = $this->actingAs($student)
+            ->withSession(['_old_input' => [
+                'building_id' => $building->id,
+                'room_id' => $room->id,
+            ]])
+            ->get(route('maintenance-reports.create'));
+
+        $response->assertOk()
+            ->assertViewIs('maintenance-reports.create')
+            ->assertDontSee("if('{{ old('room_id') }}'", false)
+            ->assertSee('r.id) opt.selected = true', false);
+    }
+
     public function test_guest_cannot_access_maintenance_reports(): void
     {
         $this->get(route('maintenance-reports.index'))

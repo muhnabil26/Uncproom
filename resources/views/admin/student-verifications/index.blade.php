@@ -15,18 +15,11 @@
         <div class="flex-1">
             <p class="text-sm font-semibold text-green-800">Persetujuan Berhasil</p>
             <p class="text-sm text-green-700 mt-1">
-                Password sementara untuk
                 <strong>{{ e(session('student_name') ?? '') }}</strong>
-                (NIM {{ e(session('student_nim') ?? '') }}):
+                (NIM {{ e(session('student_nim') ?? '') }}) telah disetujui.
             </p>
-            <div class="mt-2 flex items-center gap-2">
-                <code class="text-sm bg-green-100 border border-green-300 rounded px-3 py-1.5 font-mono text-green-900 select-all">
-                    {{ session('temp_password') ?? '' }}
-                </code>
-                <button type="button" onclick="copyTempPassword()" class="text-xs text-green-600 hover:text-green-800 underline">Salin</button>
-            </div>
             <p class="text-xs text-green-600 mt-2">
-                ⚠️ Bagikan password ini secara manual kepada mahasiswa. Password tidak akan ditampilkan lagi.
+                Password tetap menggunakan password yang dibuat saat registrasi. Tidak ada password sementara yang dibuat.
             </p>
         </div>
         <button onclick="this.closest('.mb-6').remove()" class="text-green-400 hover:text-green-600">
@@ -203,16 +196,6 @@ function submitReject() {
     form.innerHTML = '@csrf' + '<input type="hidden" name="reason" value="' + encodeURIComponent(reason) + '">';
     document.body.appendChild(form);
     form.submit();
-}
-
-function copyTempPassword() {
-    var pw = document.querySelector('code').textContent.trim();
-    navigator.clipboard.writeText(pw).then(function() {
-        var btn = event.target;
-        var orig = btn.textContent;
-        btn.textContent = 'Tersalin!';
-        setTimeout(function() { btn.textContent = orig; }, 2000);
-    });
 }
 
 // Close modal on backdrop click

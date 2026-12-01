@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Http\Controllers\Auth\LoginController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class LoginRateLimitTest extends TestCase
@@ -186,14 +185,16 @@ class LoginRateLimitTest extends TestCase
 
     public function test_all_existing_roles_still_function_after_fix(): void
     {
+        $student = $this->createApprovedStudent();
+
         $roleUsers = [
             'admin' => 'adminuncp@gmail.com',
             'dosen' => 'dosenuncp@gmail.com',
-            'mahasiswa' => '2404411270',
+            'mahasiswa' => $student->nim,
         ];
 
         foreach ($roleUsers as $slug => $identifier) {
-            $user = User::where(function($q) use ($slug, $identifier) {
+            $user = User::where(function ($q) use ($identifier) {
                 if (str_contains($identifier, '@')) {
                     $q->where('email', $identifier);
                 } else {

@@ -8,6 +8,7 @@
     .resumary-card { transition: box-shadow 0.2s ease; }
     .resumary-card:hover { box-shadow: 0 4px 16px rgba(8,122,67,0.10); }
     .resumary-input-wrap { position: relative; }
+    .resumary-input-wrap .uncp-input { padding-left: 2.5rem; }
     .resumary-input-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: #8FA898; pointer-events: none; transition: color 0.2s; }
     .resumary-input-wrap:focus-within .resumary-input-icon { color: #087A43; }
     .resumary-step-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; transition: all 0.2s; }
@@ -156,8 +157,7 @@
                                    name="start_time"
                                    required
                                    x-model="start_time"
-                                   class="uncp-input pl-9 @error('start_time') error @enderror"
-                                   :value="old('start_time')">
+                                   class="uncp-input pl-9 @error('start_time') error @enderror">
                             <svg class="resumary-input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3"/></svg>
                             @error('start_time')<p class="uncp-error-text">{{ $message }}</p>@enderror
                         </div>
@@ -171,8 +171,7 @@
                                        name="end_time"
                                        required
                                        x-model="end_time"
-                                       class="uncp-input pl-9 @error('end_time') error @enderror"
-                                       :value="old('end_time')">
+                                       class="uncp-input pl-9 @error('end_time') error @enderror">
                                 <svg class="resumary-input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3"/></svg>
                             </div>
                             @error('end_time')<p class="uncp-error-text">{{ $message }}</p>@enderror
@@ -195,7 +194,6 @@
                                required
                                x-model.number="participant_count"
                                class="uncp-input pl-9 @error('participant_count') error @enderror"
-                               :value="old('participant_count')"
                                :max="selectedRoom?.capacity ?? 999"
                                @input="checkCapacity()">
                         <svg class="resumary-input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -362,12 +360,12 @@
 function reservationForm() {
     return {
         rooms: @json($roomOptions),
-        room_id: '{{ old('room_id') }}',
-        reservation_date: '{{ old('reservation_date') }}',
-        start_time: '{{ old('start_time') }}',
-        end_time: '{{ old('end_time') }}',
-        participant_count: '{{ old('participant_count') }}',
-        purpose: '{{ old('purpose') }}',
+        room_id: @json(old('room_id', '')),
+        reservation_date: @json(old('reservation_date', '')),
+        start_time: @json(old('start_time', '')),
+        end_time: @json(old('end_time', '')),
+        participant_count: @json(old('participant_count', '')),
+        purpose: @json(old('purpose', '')),
         today: '{{ date('Y-m-d') }}',
         selectedRoom: null,
         isHoliday: false,
@@ -431,7 +429,7 @@ function reservationForm() {
         },
 
         get summaryPurpose() {
-            return this.purpose || null;
+            return this.purpose || '';
         },
 
         get roomSelected() { return !!this.room_id; },

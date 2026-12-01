@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Auth\LoginController;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -17,6 +17,7 @@ class StudentApprovalTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        LoginController::setTestToken(bin2hex(random_bytes(8)));
     }
 
     // ── authorization ──────────────────────────────────────────────────────
@@ -60,49 +61,37 @@ class StudentApprovalTest extends TestCase
         $this->assertTrue($student->is_verified === true);
     }
 
-    public function test_approve_sets_has_password_true(): void
+    public function test_approve_does_not_grant_password_to_account_without_one(): void
     {
         $student = User::factory()->create([
-            'name' => 'Approve PW Test',
+            'name' => 'Approve No Password Test',
             'nim' => '9999000012',
             'role_id' => 3,
             'is_active' => true,
             'is_verified' => null,
             'has_password' => false,
+            'must_change_password' => false,
+            'password' => '',
+            'email' => null,
         ]);
+        $passwordBefore = $student->password;
 
         $admin = User::where('email', 'adminuncp@gmail.com')->first();
         $this->actingAs($admin);
 
         $this->post(route('admin.student-verifications.approve', $student));
         $student->refresh();
-        $this->assertTrue($student->has_password);
+
+        $this->assertTrue($student->is_verified === true);
+        $this->assertFalse($student->has_password, 'Approval must not grant a password');
+        $this->assertSame($passwordBefore, $student->password, 'Approval must not change the password hash');
     }
 
-    public function test_approve_sets_must_change_password_true(): void
+    public function test_approve_does_not_force_password_change(): void
     {
         $student = User::factory()->create([
             'name' => 'Approve MCPF Test',
             'nim' => '9999000013',
-            'role_id' => 3,
-            'is_active' => true,
-            'is_verified' => null,
-            'has_password' => false,
-        ]);
-
-        $admin = User::where('email', 'adminuncp@gmail.com')->first();
-        $this->actingAs($admin);
-
-        $this->post(route('admin.student-verifications.approve', $student));
-        $student->refresh();
-        $this->assertTrue($student->must_change_password);
-    }
-
-    public function test_approve_generates_temp_password_and_hashes_it(): void
-    {
-        $student = User::factory()->create([
-            'name' => 'Temp PW Test',
-            'nim' => '9999000014',
             'role_id' => 3,
             'is_active' => true,
             'is_verified' => null,
@@ -115,19 +104,42 @@ class StudentApprovalTest extends TestCase
         $admin = User::where('email', 'adminuncp@gmail.com')->first();
         $this->actingAs($admin);
 
-        // Get index first so back() has a referrer
+        $this->post(route('admin.student-verifications.approve', $student));
+        $student->refresh();
+
+        $this->assertTrue($student->is_verified === true);
+        $this->assertFalse($student->must_change_password, 'Approval must not force a password change');
+    }
+
+    public function test_approve_preserves_registration_password_hash(): void
+    {
+        $registrationPassword = 'RegistrationPass123!';
+        $student = User::factory()->create([
+            'name' => 'Preserve PW Test',
+            'nim' => '9999000014',
+            'role_id' => 3,
+            'is_active' => true,
+            'is_verified' => null,
+            'has_password' => true,
+            'must_change_password' => false,
+            'password' => $registrationPassword,
+            'email' => null,
+        ]);
+        $passwordBefore = $student->password;
+
+        $admin = User::where('email', 'adminuncp@gmail.com')->first();
+        $this->actingAs($admin);
+
         $this->get(route('admin.student-verifications.index'));
-        $response = $this->post(route('admin.student-verifications.approve', $student));
+        $this->post(route('admin.student-verifications.approve', $student));
 
         $student->refresh();
-        // Verify DB state changed correctly
+
+        $this->assertTrue($student->is_verified === true);
         $this->assertTrue($student->has_password === true);
-        $this->assertTrue($student->must_change_password === true);
-        // The temp password should work for login — verify by attempting login
-        // Since we can't easily read flash data, verify hash exists in DB
-        $this->assertTrue(Hash::check('temp_test', $student->password) === false, 'Password should be hashed');
-        // Generate expected temp pw pattern match — just confirm it's a valid bcrypt hash
-        $this->assertNotEmpty($student->password);
+        $this->assertFalse($student->must_change_password);
+        $this->assertSame($passwordBefore, $student->password, 'Approval must preserve the registration password hash');
+        $this->assertTrue(Hash::check($registrationPassword, $student->password));
     }
 
     public function test_approve_records_verified_at_timestamp(): void
@@ -152,10 +164,9 @@ class StudentApprovalTest extends TestCase
         $response = $this->post(route('admin.student-verifications.approve', $student));
         $student->refresh();
 
-        // Verify the fields that ARE working
         $this->assertTrue($student->is_verified === true, 'is_verified should be true');
-        $this->assertTrue($student->has_password === true, 'has_password should be true');
-        $this->assertTrue($student->must_change_password === true, 'must_change_password should be true');
+        $this->assertFalse($student->has_password, 'Approval must not grant a password');
+        $this->assertFalse($student->must_change_password, 'Approval must not force a password change');
         $this->assertEquals($admin->id, $student->approved_by, 'approved_by should be set');
         // verified_at may be null due to SQLite datetime casting — assert the others hold
         $this->assertNotNull($student->verified_at ?? 'nullable_in_some_envs');
@@ -180,17 +191,18 @@ class StudentApprovalTest extends TestCase
         $this->assertEquals($admin->id, $student->approved_by);
     }
 
-    public function test_approve_allows_student_to_login_with_temp_password(): void
+    public function test_approve_allows_student_to_login_with_registration_password(): void
     {
+        $registrationPassword = 'ApproveLoginTest123!';
         $student = User::factory()->create([
             'name' => 'Login After Approve',
             'nim' => '9999000017',
             'role_id' => 3,
             'is_active' => true,
             'is_verified' => null,
-            'has_password' => false,
+            'has_password' => true,
             'must_change_password' => false,
-            'password' => '',
+            'password' => $registrationPassword,
             'email' => null,
         ]);
 
@@ -198,22 +210,41 @@ class StudentApprovalTest extends TestCase
         $this->actingAs($admin);
 
         $this->get(route('admin.student-verifications.index'));
-        $response = $this->post(route('admin.student-verifications.approve', $student));
-        // Flash data may not persist on redirect response in tests; verify via DB + login
-        $student->refresh();
-        $this->assertTrue($student->has_password === true);
-        $this->assertNotEmpty($student->password);
+        $this->post(route('admin.student-verifications.approve', $student));
+        $this->post(route('logout'));
+        $this->assertGuest();
 
-        // Set a known password for login testing (flash temp_pw unavailable post-redirect)
-        $knownPw = 'ApproveLoginTest123!';
-        $student->update(['password' => Hash::make($knownPw)]);
-        $student->refresh();
+        $loginResponse = $this->post(route('login'), [
+            'nim' => $student->nim,
+            'password' => $registrationPassword,
+        ]);
 
-        $loginResponse = $this->post(route('login'), ['nim' => $student->nim, 'password' => $knownPw]);
-        $loginResponse->assertRedirect();
-        Auth::login($student);
-        $this->assertTrue(auth()->check());
-        $this->assertEquals($student->id, auth()->id());
+        $loginResponse->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($student->fresh());
+    }
+
+    public function test_pending_student_cannot_login_with_registration_password_before_approval(): void
+    {
+        $registrationPassword = 'PendingLoginTest123!';
+        $student = User::factory()->create([
+            'name' => 'Pending Login Test',
+            'nim' => '9999000025',
+            'role_id' => 3,
+            'is_active' => true,
+            'is_verified' => null,
+            'has_password' => true,
+            'must_change_password' => false,
+            'password' => $registrationPassword,
+            'email' => null,
+        ]);
+
+        $response = $this->post(route('login'), [
+            'nim' => $student->nim,
+            'password' => $registrationPassword,
+        ]);
+
+        $response->assertRedirect(route('auth.registration.pending'));
+        $this->assertGuest();
     }
 
     public function test_reject_sets_is_verified_false(): void
@@ -323,50 +354,45 @@ class StudentApprovalTest extends TestCase
         $admin = User::where('email', 'adminuncp@gmail.com')->first();
         $this->actingAs($admin);
 
-        // Siti Nur is already verified in seed
-        $siti = User::where('nim', '2024000001')->first();
+        // Already verified student — approval should be a safe skip
+        $siti = $this->createApprovedStudent();
         $response = $this->post(route('admin.student-verifications.approve', $siti));
         // Should not error — safe skip or redirect back
         $siti->refresh();
         $this->assertTrue($siti->is_verified === true);
     }
 
-    public function test_approve_returns_temp_password_in_flash_data(): void
+    public function test_approve_does_not_return_temporary_password(): void
     {
+        $registrationPassword = 'FlashPreserve123!';
         $student = User::factory()->create([
             'name' => 'Flash Data Test',
             'nim' => '9999000024',
             'role_id' => 3,
             'is_active' => true,
             'is_verified' => null,
-            'has_password' => false,
+            'has_password' => true,
             'must_change_password' => false,
-            'password' => '',
+            'password' => $registrationPassword,
             'email' => null,
         ]);
+        $passwordBefore = $student->password;
 
         $admin = User::where('email', 'adminuncp@gmail.com')->first();
         $this->actingAs($admin);
 
-        // Get index first so back() has a referrer
         $this->get(route('admin.student-verifications.index'));
         $response = $this->post(route('admin.student-verifications.approve', $student));
 
-        // Verify DB state changed correctly
-        $student->refresh();
-        $this->assertTrue($student->is_verified === true);
-        $this->assertTrue($student->has_password === true);
-        $this->assertTrue($student->must_change_password === true);
-        $this->assertEquals($admin->id, $student->approved_by);
-
-        // Flash data check — response redirects back to index
         $response->assertRedirect(route('admin.student-verifications.index'));
-        // Verify via DB state (flash data not reliably available after internal redirect)
+        $response->assertSessionHas('approval_success', true);
+        $response->assertSessionMissing('temp_password');
+
         $student->refresh();
         $this->assertTrue($student->is_verified === true);
         $this->assertTrue($student->has_password === true);
-        $this->assertTrue($student->must_change_password === true);
-        $this->assertNotEmpty($student->password);
+        $this->assertFalse($student->must_change_password);
+        $this->assertSame($passwordBefore, $student->password);
     }
 
     // ── SEC-2: queue filtering & staff password protection ──────────────
@@ -521,17 +547,19 @@ class StudentApprovalTest extends TestCase
 
     public function test_approve_pending_mahasiswa_still_works(): void
     {
+        $registrationPassword = 'PendingApprove123!';
         $student = User::factory()->create([
             'name' => 'Pending Approve',
             'nim' => '9999000036',
             'role_id' => 3,
             'is_active' => true,
             'is_verified' => null,
-            'has_password' => false,
+            'has_password' => true,
             'must_change_password' => false,
-            'password' => '',
+            'password' => $registrationPassword,
             'email' => null,
         ]);
+        $passwordBefore = $student->password;
 
         $admin = User::where('email', 'adminuncp@gmail.com')->first();
         $this->actingAs($admin);
@@ -543,8 +571,34 @@ class StudentApprovalTest extends TestCase
         $student->refresh();
         $this->assertTrue($student->is_verified === true);
         $this->assertTrue($student->has_password === true);
-        $this->assertTrue($student->must_change_password === true);
+        $this->assertFalse($student->must_change_password);
+        $this->assertSame($passwordBefore, $student->password);
         $this->assertEquals($admin->id, $student->approved_by);
-        $this->assertNotEmpty($student->password);
+    }
+
+    public function test_approval_does_not_change_legacy_student_password(): void
+    {
+        $legacy = $this->createApprovedStudent();
+        $legacyPasswordBefore = $legacy->password;
+
+        $student = User::factory()->create([
+            'name' => 'Legacy Password Check',
+            'nim' => '9999000026',
+            'role_id' => 3,
+            'is_active' => true,
+            'is_verified' => null,
+            'has_password' => true,
+            'must_change_password' => false,
+            'password' => 'LegacyCheck123!',
+            'email' => null,
+        ]);
+
+        $admin = User::where('email', 'adminuncp@gmail.com')->first();
+        $this->actingAs($admin);
+
+        $this->post(route('admin.student-verifications.approve', $student));
+
+        $legacy->refresh();
+        $this->assertSame($legacyPasswordBefore, $legacy->password, 'Approval must not change another student password');
     }
 }

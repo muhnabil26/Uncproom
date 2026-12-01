@@ -56,6 +56,30 @@ class ReservationTest extends TestCase
     }
 
     // ── create ────────────────────────────────────────────────────────────
+    public function test_reservation_create_page_renders_old_input_safely(): void
+    {
+        $room = Room::factory()->create();
+        $user = $this->makeMahasiswa();
+
+        $response = $this->actingAs($user)
+            ->withSession(['_old_input' => [
+                'room_id' => $room->id,
+                'reservation_date' => '2099-12-30',
+                'start_time' => '08:00',
+                'end_time' => '10:00',
+                'participant_count' => 20,
+                'purpose' => "Kajian kitab \"Al-'Aqidah\"\nbaris dua",
+            ]])
+            ->get(route('reservations.create'));
+
+        $response->assertOk()
+            ->assertViewIs('reservations.create')
+            ->assertDontSee(':value="old(', false)
+            ->assertDontSee("purpose: '", false)
+            ->assertSee("return this.purpose || '';", false)
+            ->assertSee('Al-\'Aqidah', false);
+    }
+
     public function test_student_can_submit_valid_reservation(): void
     {
         $room = Room::factory()->create(['capacity' => 50]);

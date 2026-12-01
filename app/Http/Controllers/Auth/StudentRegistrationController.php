@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Models\Role;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\View\View;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class StudentRegistrationController
 {
@@ -41,12 +43,16 @@ class StudentRegistrationController
     {
         try {
             $validated = $request->validate([
-                'nama'          => ['required', 'string', 'max:100'],
-                'nim'           => ['required', 'string', 'regex:/^\d{10}$/', 'max:10', 'unique:users,nim'],
-                'fakultas'      => ['required', 'in:' . implode(',', array_keys(self::PROGRAM_STUDI_OPTIONS))],
+                'nama' => ['required', 'string', 'max:100'],
+                'nim' => ['required', 'string', 'regex:/^\d{10}$/', 'max:10', 'unique:users,nim'],
+                'fakultas' => ['required', 'string', 'max:50', function ($attribute, $value, $fail) {
+                    if (! array_key_exists($value, self::PROGRAM_STUDI_OPTIONS)) {
+                        $fail('Fakultas tidak valid. Pilih salah satu dari: '.implode(', ', array_keys(self::PROGRAM_STUDI_OPTIONS)));
+                    }
+                }],
                 'program_studi' => ['nullable', 'string', 'max:100'],
-                'phone'         => ['nullable', 'string', 'max:20'],
-                'password'      => ['required', 'string', 'min:6', 'confirmed'],
+                'phone' => ['nullable', 'string', 'max:20'],
+                'password' => ['required', 'string', 'min:6', 'confirmed'],
             ]);
         } catch (ValidationException $e) {
             if ($e->errors() && isset($e->errors()['nim'])) {
@@ -72,25 +78,25 @@ class StudentRegistrationController
         }
 
         try {
-            DB::transaction(function () use ($validated, $request) {
+            DB::transaction(function () use ($validated) {
                 User::create([
-                    'name'              => $validated['nama'],
-                    'email'             => null,
-                    'password'          => Hash::make($validated['password']),
-                    'role_id'           => 3,
-                    'nim'               => $validated['nim'],
-                    'fakultas'          => $validated['fakultas'],
-                    'program_studi'     => $validated['program_studi'] ?? null,
-                    'phone'             => $validated['phone'] ?? null,
-                    'is_active'         => true,
+                    'name' => $validated['nama'],
+                    'email' => null,
+                    'password' => Hash::make($validated['password']),
+                    'role_id' => Role::where('slug', 'mahasiswa')->first()?->id ?? 3,
+                    'nim' => $validated['nim'],
+                    'fakultas' => $validated['fakultas'],
+                    'program_studi' => $validated['program_studi'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
+                    'is_active' => true,
                     // Auto-approve: no admin intervention needed
-                    'is_verified'       => true,
-                    'has_password'      => true,
+                    'is_verified' => true,
+                    'has_password' => true,
                     'must_change_password' => false,
                     'failed_login_attempts' => 0,
                 ]);
             });
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             // Duplicate NIM (race condition) — fall through to error response
             if ($this->isDuplicateKeyError($e)) {
                 return back()
@@ -106,9 +112,10 @@ class StudentRegistrationController
     }
 
     /** Check whether a QueryException is a unique-key violation on nim. */
-    private function isDuplicateKeyError(\Illuminate\Database\QueryException $e): bool
+    private function isDuplicateKeyError(QueryException $e): bool
     {
         $code = $e->getCode();
+
         // SQLite: "UNIQUE constraint failed" / code 23
         // MySQL: "Duplicate entry" / code 23000
         // PostgreSQL: "duplicate key value violates unique constraint" / code 23505

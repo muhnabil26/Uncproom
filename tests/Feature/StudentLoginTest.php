@@ -5,9 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\Auth\LoginController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class StudentLoginTest extends TestCase
@@ -26,8 +24,10 @@ class StudentLoginTest extends TestCase
 
     public function test_verified_student_can_login_with_password(): void
     {
-        $student = User::where('nim', '2024000001')->first();
-        $this->assertNotNull($student);
+        $student = $this->createApprovedStudent([
+            'fakultas' => 'Informatika',
+            'konsentrasi' => 'Web',
+        ]);
         $this->assertTrue($student->hasRole('mahasiswa'));
         $this->assertEquals('Informatika', $student->fakultas);
         $this->assertEquals('Web', $student->konsentrasi);
@@ -35,18 +35,25 @@ class StudentLoginTest extends TestCase
         $this->assertTrue($student->has_password === true);
 
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
         ]);
 
         $response->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($student);
     }
 
-    public function test_pending_student_cannot_login_without_approval(): void
+    public function test_pending_student_created_via_factory_cannot_login_without_approval(): void
     {
+        $pending = User::factory()->pending()->create([
+            'nim' => '9999000090',
+            'role_id' => 3,
+            'is_active' => true,
+        ]);
+        $this->assertTrue($pending->is_verified === null);
+
         $response = $this->post(route('login'), [
-            'nim' => '2404411270',
+            'nim' => '9999000090',
             'password' => 'anypass',
         ]);
 
@@ -54,20 +61,13 @@ class StudentLoginTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_another_pending_student_also_blocked(): void
-    {
-        foreach (['2404411271', '2404411272'] as $nim) {
-            $response = $this->post(route('login'), ['nim' => $nim, 'password' => 'anypass']);
-            $response->assertRedirect(route('auth.registration.pending'));
-            $this->assertGuest();
-        }
-    }
-
     public function test_student_login_uses_remember_me_option(): void
     {
+        $student = $this->createApprovedStudent();
+
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
+            'nim' => $student->nim,
+            'password' => 'studentpass123',
             'remember' => true,
         ]);
 
@@ -133,8 +133,10 @@ class StudentLoginTest extends TestCase
 
     public function test_wrong_password_gives_generic_error(): void
     {
+        $student = $this->createApprovedStudent();
+
         $response = $this->post(route('login'), [
-            'nim' => '2024000001',
+            'nim' => $student->nim,
             'password' => 'totally-wrong-password-here',
         ]);
 
@@ -291,21 +293,5 @@ class StudentLoginTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors('nim');
         $this->assertGuest();
-    }
-
-    // ── old demo user (Siti Nur) still works ──────────────────────────────
-
-    public function test_siti_nur_demo_can_login(): void
-    {
-        $student = User::where('nim', '2024000001')->first();
-        $this->assertNotNull($student);
-
-        $response = $this->post(route('login'), [
-            'nim' => '2024000001',
-            'password' => 'temp1234abcd',
-        ]);
-
-        $response->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($student);
     }
 }

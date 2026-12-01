@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\MessageBag;
 use Tests\TestCase;
 
 class StudentRegistrationTest extends TestCase
@@ -27,16 +27,27 @@ class StudentRegistrationTest extends TestCase
         $response->assertViewIs('auth.register');
     }
 
+    public function test_register_form_uses_server_password_minimum(): void
+    {
+        $response = $this->get(route('auth.register'));
+
+        $response->assertOk();
+        $response->assertSee('Password Minimal 6 Karakter');
+        $response->assertSee('name="password" id="password" required minlength="6"', false);
+        $response->assertSee('name="password_confirmation" id="password_confirmation" required minlength="6"', false);
+        $response->assertDontSee('minlength="12"', false);
+    }
+
     // ── required field validation ──────────────────────────────────────────
 
     public function test_register_requires_nama(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => '',
-            'nim'                     => '9999000030',
-            'fakultas'                => 'Matematika',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => '',
+            'nim' => '9999000030',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertSessionHasErrors('nama');
     }
@@ -44,10 +55,10 @@ class StudentRegistrationTest extends TestCase
     public function test_register_requires_valid_10_digit_nim(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                  => 'Test User',
-            'nim'                   => '12345',
-            'fakultas'              => 'Matematika',
-            'password'              => 'secretsecret',
+            'nama' => 'Test User',
+            'nim' => '12345',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
             'password_confirmation' => 'secretsecret',
         ]);
         $response->assertSessionHasErrors('nim');
@@ -56,11 +67,11 @@ class StudentRegistrationTest extends TestCase
     public function test_register_requires_fakultas(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Test User',
-            'nim'                     => '9999000031',
-            'fakultas'                => '',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Test User',
+            'nim' => '9999000031',
+            'fakultas' => '',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertSessionHasErrors('fakultas');
     }
@@ -68,11 +79,11 @@ class StudentRegistrationTest extends TestCase
     public function test_register_requires_password_min_6_chars(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Test User',
-            'nim'                     => '9999000032',
-            'fakultas'                => 'Matematika',
-            'password'                => 'short',
-            'password_confirmation'   => 'short',
+            'nama' => 'Test User',
+            'nim' => '9999000032',
+            'fakultas' => 'Matematika',
+            'password' => 'short',
+            'password_confirmation' => 'short',
         ]);
         $response->assertSessionHasErrors('password');
     }
@@ -80,11 +91,11 @@ class StudentRegistrationTest extends TestCase
     public function test_register_requires_password_confirmation_match(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Test User',
-            'nim'                     => '9999000033',
-            'fakultas'                => 'Matematika',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'notmatch',
+            'nama' => 'Test User',
+            'nim' => '9999000033',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'notmatch',
         ]);
         $response->assertSessionHasErrors('password');
     }
@@ -92,12 +103,12 @@ class StudentRegistrationTest extends TestCase
     public function test_register_requires_program_studi_for_informatika(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Test User',
-            'nim'                     => '9999000034',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => '',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Test User',
+            'nim' => '9999000034',
+            'fakultas' => 'Informatika',
+            'program_studi' => '',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertSessionHasErrors('program_studi');
     }
@@ -105,11 +116,11 @@ class StudentRegistrationTest extends TestCase
     public function test_register_allows_null_program_studi_for_other_faculties(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Matematika User',
-            'nim'                     => '9999000035',
-            'fakultas'                => 'Matematika',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Matematika User',
+            'nim' => '9999000035',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertRedirect(route('login'));
     }
@@ -118,15 +129,16 @@ class StudentRegistrationTest extends TestCase
 
     public function test_duplicate_nim_rejected_at_registration(): void
     {
+        $this->createApprovedStudent(['nim' => '2024000001']);
         $countBefore = User::where('nim', '2024000001')->count();
 
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Duplicate Attempt',
-            'nim'                     => '2024000001',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => 'Web Development',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Duplicate Attempt',
+            'nim' => '2024000001',
+            'fakultas' => 'Informatika',
+            'program_studi' => 'Web Development',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertSessionHasErrors('nim');
 
@@ -136,34 +148,36 @@ class StudentRegistrationTest extends TestCase
 
     public function test_duplicate_nim_shows_correct_error_message(): void
     {
-        // First attempt fails silently (NIM already exists from seed)
+        $this->createApprovedStudent(['nim' => '2024000001']);
+
+        // First attempt fails silently (NIM already registered)
         $this->post(route('auth.register.store'), [
-            'nama'                    => 'Dupe Test',
-            'nim'                     => '2024000001',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => 'Web Development',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Dupe Test',
+            'nim' => '2024000001',
+            'fakultas' => 'Informatika',
+            'program_studi' => 'Web Development',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
 
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Dupe Test Again',
-            'nim'                     => '2024000001',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => 'Web Development',
-            'password'                => 'differentpass1',
-            'password_confirmation'   => 'differentpass1',
+            'nama' => 'Dupe Test Again',
+            'nim' => '2024000001',
+            'fakultas' => 'Informatika',
+            'program_studi' => 'Web Development',
+            'password' => 'differentpass1',
+            'password_confirmation' => 'differentpass1',
         ]);
 
         // Verify session has the expected error key (message content checked below)
         $response->assertSessionHasErrors('nim');
-        /** @var \Illuminate\Support\MessageBag $bag */
+        /** @var MessageBag $bag */
         $bag = session('errors');
         $message = (string) ($bag ? $bag->first('nim') : '');
         $this->assertTrue(
             str_contains($message, 'NIM sudah terdaftar')
             || str_contains($message, 'silakan gunakan NIM lain'),
-            'Expected NIM duplicate message, got: ' . $message
+            'Expected NIM duplicate message, got: '.$message
         );
     }
 
@@ -172,11 +186,11 @@ class StudentRegistrationTest extends TestCase
     public function test_successful_registration_creates_active_student(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'New Active Student',
-            'nim'                     => '9999000036',
-            'fakultas'                => 'Bahasa Indonesia',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'New Active Student',
+            'nim' => '9999000036',
+            'fakultas' => 'Bahasa Indonesia',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertRedirect(route('login'));
 
@@ -194,11 +208,11 @@ class StudentRegistrationTest extends TestCase
     public function test_successful_registration_redirects_to_login_with_success(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Login Redirect Test',
-            'nim'                     => '9999000037',
-            'fakultas'                => 'Matematika',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Login Redirect Test',
+            'nim' => '9999000037',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('success');
@@ -207,16 +221,16 @@ class StudentRegistrationTest extends TestCase
     public function test_registered_user_can_immediately_login(): void
     {
         $this->post(route('auth.register.store'), [
-            'nama'                    => 'Instant Login',
-            'nim'                     => '9999000038',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => 'Rekayasa Perangkat Lunak',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Instant Login',
+            'nim' => '9999000038',
+            'fakultas' => 'Informatika',
+            'program_studi' => 'Rekayasa Perangkat Lunak',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
 
         $response = $this->post(route('login'), [
-            'nim'      => '9999000038',
+            'nim' => '9999000038',
             'password' => 'secretsecret',
         ]);
         $response->assertRedirect(route('dashboard'));
@@ -226,11 +240,11 @@ class StudentRegistrationTest extends TestCase
     public function test_password_is_hashed_not_plaintext(): void
     {
         $this->post(route('auth.register.store'), [
-            'nama'                    => 'Hash Test',
-            'nim'                     => '9999000039',
-            'fakultas'                => 'Matematika',
-            'password'                => 'MySecureP@ssw0rd!',
-            'password_confirmation'   => 'MySecureP@ssw0rd!',
+            'nama' => 'Hash Test',
+            'nim' => '9999000039',
+            'fakultas' => 'Matematika',
+            'password' => 'MySecureP@ssw0rd!',
+            'password_confirmation' => 'MySecureP@ssw0rd!',
         ]);
 
         $user = User::where('nim', '9999000039')->first();
@@ -242,12 +256,12 @@ class StudentRegistrationTest extends TestCase
     public function test_registered_user_cannot_set_role_to_staff_or_admin(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Role Hijack Attempt',
-            'nim'                     => '9999000040',
-            'fakultas'                => 'Matematika',
-            'role_id'                 => 1,
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Role Hijack Attempt',
+            'nim' => '9999000040',
+            'fakultas' => 'Matematika',
+            'role_id' => 1,
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
 
         $user = User::where('nim', '9999000040')->first();
@@ -260,11 +274,11 @@ class StudentRegistrationTest extends TestCase
     public function test_password_below_6_chars_rejected(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Short PW',
-            'nim'                     => '9999000041',
-            'fakultas'                => 'Matematika',
-            'password'                => 'short',
-            'password_confirmation'   => 'short',
+            'nama' => 'Short PW',
+            'nim' => '9999000041',
+            'fakultas' => 'Matematika',
+            'password' => 'short',
+            'password_confirmation' => 'short',
         ]);
         $response->assertSessionHasErrors('password');
     }
@@ -272,11 +286,11 @@ class StudentRegistrationTest extends TestCase
     public function test_password_exactly_6_chars_accepted(): void
     {
         $response = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Exact 6',
-            'nim'                     => '9999000042',
-            'fakultas'                => 'Matematika',
-            'password'                => 'pass6!',
-            'password_confirmation'   => 'pass6!',
+            'nama' => 'Exact 6',
+            'nim' => '9999000042',
+            'fakultas' => 'Matematika',
+            'password' => 'pass6!',
+            'password_confirmation' => 'pass6!',
         ]);
         $response->assertRedirect(route('login'));
     }
@@ -286,13 +300,13 @@ class StudentRegistrationTest extends TestCase
     public function test_registration_preserves_all_provided_data(): void
     {
         $this->post(route('auth.register.store'), [
-            'nama'                    => 'Data Preserved',
-            'nim'                     => '9999000043',
-            'fakultas'                => 'Informatika',
-            'program_studi'           => 'Sistem Informasi Geografis',
-            'phone'                   => '081234567890',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'Data Preserved',
+            'nim' => '9999000043',
+            'fakultas' => 'Informatika',
+            'program_studi' => 'Sistem Informasi Geografis',
+            'phone' => '081234567890',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
 
         $user = User::where('nim', '9999000043')->first();
@@ -309,20 +323,20 @@ class StudentRegistrationTest extends TestCase
     {
         // Register first request
         $this->post(route('auth.register.store'), [
-            'nama'                    => 'First Reg',
-            'nim'                     => '9999888877',
-            'fakultas'                => 'Matematika',
-            'password'                => 'secretsecret',
-            'password_confirmation'   => 'secretsecret',
+            'nama' => 'First Reg',
+            'nim' => '9999888877',
+            'fakultas' => 'Matematika',
+            'password' => 'secretsecret',
+            'password_confirmation' => 'secretsecret',
         ]);
 
         // Second request with same NIM should fail
         $second = $this->post(route('auth.register.store'), [
-            'nama'                    => 'Second Reg',
-            'nim'                     => '9999888877',
-            'fakultas'                => 'Matematika',
-            'password'                => 'differentpass1',
-            'password_confirmation'   => 'differentpass1',
+            'nama' => 'Second Reg',
+            'nim' => '9999888877',
+            'fakultas' => 'Matematika',
+            'password' => 'differentpass1',
+            'password_confirmation' => 'differentpass1',
         ]);
 
         $second->assertSessionHasErrors('nim');

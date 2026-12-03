@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\StudentRegistrationController;
 use App\Http\Controllers\BuildingController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DosenRoomApprovalController;
 use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\MaintenanceCategoryController;
 use App\Http\Controllers\MaintenanceReportController;
@@ -117,6 +118,15 @@ Route::middleware(['auth', 'ensure.student.verified', 'must.change.password'])->
             Route::delete('/{reservation}', [ReservationController::class, 'destroy'])->name('destroy');
         });
     });
+
+    // Dosen: daftar persetujuan ruangan (read-only, lintas dosen)
+    Route::prefix('dosen/persetujuan-ruangan')
+        ->name('dosen.room-approvals.')
+        ->middleware('role:dosen')
+        ->group(function () {
+            Route::get('/', [DosenRoomApprovalController::class, 'index'])->name('index');
+            Route::get('/{reservation}', [DosenRoomApprovalController::class, 'show'])->name('show');
+        });
 
     // Notifications
     Route::prefix('notifications')->name('notifications.')->group(function () {

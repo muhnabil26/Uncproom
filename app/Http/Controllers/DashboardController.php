@@ -6,11 +6,17 @@ use App\Models\Building;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    /**
+     * Jumlah baris daftar persetujuan ruangan pada dashboard Dosen.
+     */
+    private const APPROVED_PER_PAGE = 12;
+
     public function index(): View|RedirectResponse
     {
         $user = auth()->user();
@@ -106,7 +112,8 @@ class DashboardController extends Controller
 
     private function dosenDashboard(User $user): View
     {
-        // Agregasi kondisional per user: 1 query menggantikan 6 count terpisah.
+        // Statistik pribadi per user (1 query) — tetap dipakai untuk kartu ringkasan
+        // "reservasi saya" dan riwayat terbaru milik dosen yang sedang login.
         // Update kolom SUM(...) bila nilai status baru ditambahkan.
         $agg = Reservation::where('user_id', $user->id)->selectRaw(
             "COUNT(*) AS total,
@@ -126,13 +133,99 @@ class DashboardController extends Controller
             'expired_reservations' => (int) $agg->expired,
         ];
 
+        // Riwayat reservasi pribadi terbaru.
         $recentReservations = Reservation::where('user_id', $user->id)
             ->with(['room.building'])
             ->latest()
             ->take(5)
             ->get();
 
-        return view('dashboard.dosen', compact('stats', 'recentReservations'));
+        // Reservasi yang akan datang milik dosen yang sedang login.
+        $upcomingPersonal = Reservation::where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->where('reservation_date', '>=', now()->toDateString())
+            ->count();
+
+        // Daftar seluruh reservasi yang sudah disetujui Admin, lintas dosen dan
+        // tanpa filter user_id (read-only). Filter yang tersedia: nama dosen,
+        // gedung, dan tanggal — persis seperti yang tampil di form dashboard.
+        // Validasi disamakan dengan halaman Persetujuan Ruangan agar parameter
+        // tanggal/gedung yang tidak valid tidak menghasilkan query rusak.
+        $validated = request()->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'date' => ['nullable', 'date'],
+            'building' => ['nullable', 'integer', 'exists:buildings,id'],
+        ]);
+
+        $filters = [
+            'search' => trim((string) ($validated['search'] ?? '')),
+            'date' => $validated['date'] ?? null,
+            'building' => $validated['building'] ?? null,
+        ];
+
+        $approvedQuery = $this->approvedReservationsQuery($filters);
+        $approvalStats = $this->approvedReservationsStats($approvedQuery);
+        $approvedReservations = $approvedQuery->paginate(self::APPROVED_PER_PAGE)->withQueryString();
+        $buildings = Building::query()->orderBy('name')->get(['id', 'name']);
+
+        // Informasi waktu & tanggal hari ini untuk header sapaan.
+        $now = now();
+        $greetingHour = $now->hour;
+        $greeting = match (true) {
+            $greetingHour < 10 => 'Selamat Pagi',
+            $greetingHour < 15 => 'Selamat Siang',
+            $greetingHour < 18 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
+        $todayFormatted = $now->isoFormat('dddd, D MMMM YYYY');
+
+        return view('dashboard.dosen', compact(
+            'stats', 'recentReservations',
+            'approvedReservations', 'approvalStats', 'buildings',
+            'upcomingPersonal', 'greeting', 'todayFormatted',
+        ));
+    }
+
+    /**
+     * Query reservasi approved lintas dosen.
+     *
+     * @param  array{search: string, date: string|null, building: string|null}  $filters
+     * @return Builder<Reservation>
+     */
+    private function approvedReservationsQuery(array $filters): Builder
+    {
+        return Reservation::query()
+            ->where('status', 'approved')
+            ->with([
+                'user' => fn ($query) => $query->select('id', 'name'),
+                'room' => fn ($query) => $query->select('id', 'name', 'code', 'capacity', 'building_id'),
+                'room.building' => fn ($query) => $query->select('id', 'name'),
+            ])
+            ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {
+                $query->whereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$filters['search']}%"));
+            })
+            ->when($filters['date'] !== null, fn (Builder $query) => $query->whereDate('reservation_date', $filters['date']))
+            ->when($filters['building'] !== null, fn (Builder $query) => $query->whereHas(
+                'room',
+                fn (Builder $room) => $room->where('building_id', $filters['building'])
+            ))
+            ->orderByDesc('reservation_date')
+            ->orderBy('start_time');
+    }
+
+    /**
+     * Statistik mengikuti filter yang aktif (bukan hanya halaman yang sedang tampil).
+     *
+     * @param  Builder<Reservation>  $query
+     * @return array{total_approved: int, unique_lecturers: int, unique_rooms: int}
+     */
+    private function approvedReservationsStats(Builder $query): array
+    {
+        return [
+            'total_approved' => (clone $query)->reorder()->count(),
+            'unique_lecturers' => (clone $query)->reorder()->distinct()->count('user_id'),
+            'unique_rooms' => (clone $query)->reorder()->distinct()->count('room_id'),
+        ];
     }
 
     private function mahasiswaDashboard(User $user): View
@@ -158,7 +251,7 @@ class DashboardController extends Controller
         ];
 
         $recentReservations = Reservation::where('user_id', $user->id)
-            ->with(['room.building'])
+            ->with(['room.building', 'user:id,name'])
             ->latest()
             ->take(5)
             ->get();

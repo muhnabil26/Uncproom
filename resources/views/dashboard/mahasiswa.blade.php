@@ -93,6 +93,7 @@
                 <thead>
                     <tr class="border-b border-[#E0E9E2] text-xs font-medium text-[#8FA898]">
                         <th class="text-left py-3 px-5">Tanggal</th>
+                        <th class="text-left py-3 px-5">Pemohon</th>
                         <th class="text-left py-3 px-5">Ruangan</th>
                         <th class="text-left py-3 px-5 hidden md:table-cell">Waktu</th>
                         <th class="text-left py-3 px-5 hidden lg:table-cell">Tujuan</th>
@@ -104,6 +105,14 @@
                     @foreach ($recentReservations as $r)
                     <tr class="hover:bg-[var(--color-primary-muted)] transition-colors">
                         <td class="py-3 px-5 font-medium text-[#102B22] whitespace-nowrap">{{ $r->reservation_date?->format('d M Y') }}</td>
+                        <td class="py-3 px-5 text-[#64756B]">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 shrink-0 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">
+                                    {{ strtoupper(substr($r->user?->name ?? '-', 0, 1)) }}
+                                </span>
+                                <span class="text-xs font-medium text-[#102B22] truncate">{{ $r->user?->name ?? '-' }}</span>
+                            </div>
+                        </td>
                         <td class="py-3 px-5 text-[#64756B]">
                             <div class="font-medium text-[#102B22] text-xs">{{ $r->room?->name ?? '-' }}</div>
                             <div class="text-xs text-[#8FA898]">{{ $r->room?->building?->name ?? 'Gedung' }}</div>

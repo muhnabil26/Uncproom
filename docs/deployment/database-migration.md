@@ -87,7 +87,6 @@ php artisan db:seed --class=RoleSeeder
 php artisan db:seed --class=UserSeeder
 
 # Data master lainnya (opsional)
-php artisan db:seed --class=BuildingSeeder
 php artisan db:seed --class=FacilitySeeder
 php artisan db:seed --class=HolidaySeeder
 ```

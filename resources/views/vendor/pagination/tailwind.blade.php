@@ -1,4 +1,4 @@
-﻿@if ($paginator->hasPages())
+@if ($paginator->hasPages())
     <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}" class="flex flex-col items-center gap-4 py-4">
 
         <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between gap-4 w-full">

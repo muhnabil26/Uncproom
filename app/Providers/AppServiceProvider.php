@@ -23,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
         // Hitung statistik notifikasi belum-dibaca sekali per request, lalu share
         // ke semua layout terautentikasi. Layout memakai variabel ini sehingga
         // tabel notifications tidak lagi di-query dua kali per halaman.
-        View::composer(['layouts.app', 'layouts.dashboard'], function ($view): void {
+        View::composer(['layouts.app', 'layouts.dashboard', 'layouts.dashboard-dosen'], function ($view): void {
             if (! auth()->check()) {
                 return;
             }

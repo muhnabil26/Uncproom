@@ -61,6 +61,7 @@
                         <th>Waktu</th>
                         <th class="hidden md:table-cell">Pemohon</th>
                         <th>Ruangan</th>
+                        <th class="hidden lg:table-cell">Dosen Pengajar</th>
                         <th class="hidden lg:table-cell">Peserta</th>
                         <th>Status</th>
                         <th class="text-right">Aksi</th>
@@ -73,6 +74,13 @@
                         <td class="text-[#8FA898]">{{ $r->start_time }} – {{ $r->end_time }}</td>
                         <td class="text-[#8FA898] hidden md:table-cell">{{ $r->user?->name ?? '-' }}</td>
                         <td class="text-[#8FA898]">{{ $r->room?->name ?? '-' }}</td>
+                        <td class="text-[#8FA898] hidden lg:table-cell">
+                            @if ($r->lecturer_name)
+                            <span class="text-xs font-medium text-[#102B22]">Dosen: {{ $r->lecturer_name }}</span>
+                            @else
+                            -
+                            @endif
+                        </td>
                         <td class="text-[#8FA898] hidden lg:table-cell">{{ $r->participant_count }} org</td>
                         <td>
                             @php

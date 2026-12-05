@@ -12,6 +12,7 @@ use App\Models\Schedule;
 use App\Models\User;
 use App\Notifications\ReservationNotification;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -167,6 +168,7 @@ class ReservationController extends Controller
                 'start_time' => $data['start_time'],
                 'end_time' => $data['end_time'],
                 'purpose' => $data['purpose'],
+                'lecturer_name' => $data['lecturer_name'] ?? null,
                 'participant_count' => $data['participant_count'],
                 'status' => 'pending',
             ]);
@@ -222,6 +224,30 @@ class ReservationController extends Controller
 
         return redirect()->route('reservations.index')
             ->with('success', 'Reservasi berhasil diajukan.');
+    }
+
+    /**
+     * Nama dosen pengajar yang terjadwal di ruangan pada tanggal yang dipilih.
+     * Dipakai form reservasi untuk menampilkan info jadwal saat user memilih ruangan/tanggal.
+     */
+    public function roomLecturers(): JsonResponse
+    {
+        $roomId = (int) request('room_id', 0);
+        $date = (string) request('date', '');
+
+        if (! $roomId || ! $date) {
+            return response()->json(['lecturers' => [], 'schedules' => []]);
+        }
+
+        $parts = explode('-', $date);
+        if (count($parts) !== 3 || ! checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
+            return response()->json(['lecturers' => [], 'schedules' => []]);
+        }
+
+        $schedules = Reservation::daySchedulesFor($roomId, $date);
+        $lecturers = $schedules->pluck('lecturer')->unique()->values()->all();
+
+        return response()->json(['lecturers' => $lecturers, 'schedules' => $schedules->all()]);
     }
 
     public function show(Reservation $reservation): View

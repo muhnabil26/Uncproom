@@ -97,6 +97,7 @@
                         <th class="text-left py-3 px-5">Ruangan</th>
                         <th class="text-left py-3 px-5 hidden md:table-cell">Waktu</th>
                         <th class="text-left py-3 px-5 hidden lg:table-cell">Tujuan</th>
+                        <th class="text-left py-3 px-5 hidden xl:table-cell">Dosen Pengajar</th>
                         <th class="text-left py-3 px-5">Status</th>
                         <th class="text-right py-3 px-5">Aksi</th>
                     </tr>
@@ -119,6 +120,13 @@
                         </td>
                         <td class="py-3 px-5 text-[#8FA898] text-xs hidden md:table-cell">{{ $r->start_time }} – {{ $r->end_time }}</td>
                         <td class="py-3 px-5 text-[#8FA898] text-xs truncate max-w-[180px] hidden lg:table-cell">{{ $r->purpose }}</td>
+                        <td class="py-3 px-5 text-[#8FA898] text-xs hidden xl:table-cell">
+                            @if ($r->lecturer_name)
+                            <span class="font-medium text-[#102B22]">Dosen: {{ $r->lecturer_name }}</span>
+                            @else
+                            -
+                            @endif
+                        </td>
                         <td class="py-3 px-5">
                             @php
                                 $badge = match($r->status) {

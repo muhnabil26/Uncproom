@@ -245,7 +245,7 @@
                 </div>
 
                 {{-- Remember --}}
-                <div class="flex items-center mb-6">
+                <div class="flex items-center justify-between mb-6">
                     <label class="flex items-center gap-2 cursor-pointer group">
                         <input type="checkbox" name="remember" class="w-4 h-4 rounded border-[#E0E9E2] bg-white text-[#087A43] focus:ring-[#087A43]/[30] focus:ring-offset-0 cursor-pointer">
                         <span class="text-sm text-[#64756B] group-hover:text-[#102B22] transition-colors">Ingat saya</span>

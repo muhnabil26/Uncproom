@@ -111,6 +111,7 @@ Route::middleware(['auth', 'ensure.student.verified', 'must.change.password'])->
         Route::get('/', [ReservationController::class, 'index'])->name('index');
         Route::get('/create', [ReservationController::class, 'create'])->name('create');
         Route::post('/', [ReservationController::class, 'store'])->name('store');
+        Route::get('/room-lecturers', [ReservationController::class, 'roomLecturers'])->name('room-lecturers');
         Route::get('/{reservation}', [ReservationController::class, 'show'])->name('show');
         Route::put('/{reservation}', [ReservationController::class, 'update'])->name('update');
         Route::middleware('role:admin')->group(function () {

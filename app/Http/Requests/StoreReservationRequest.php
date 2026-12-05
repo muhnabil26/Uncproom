@@ -19,6 +19,7 @@ class StoreReservationRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'purpose' => ['required', 'string'],
+            'lecturer_name' => ['nullable', 'string', 'max:255'],
             'participant_count' => ['required', 'integer', 'min:1'],
         ];
     }

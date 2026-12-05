@@ -49,6 +49,14 @@
                     <p class="text-sm text-[#8FA898] mt-1">{{ $reservation->room?->name ?? '-' }} ({{ $reservation->room?->code ?? '' }})</p>
                 </div>
                 <div>
+                    <p class="text-xs text-[#8FA898] uppercase tracking-wide">Dosen Pengajar</p>
+                    @if ($reservation->lecturer_name)
+                    <p class="text-sm font-medium text-[#102B22] mt-1">{{ $reservation->lecturer_name }}</p>
+                    @else
+                    <p class="text-sm text-[#8FA898] mt-1">-</p>
+                    @endif
+                </div>
+                <div>
                     <p class="text-xs text-[#8FA898] uppercase tracking-wide">Pemohon</p>
                     <p class="text-sm text-[#8FA898] mt-1">{{ $reservation->user?->name ?? '-' }}</p>
                 </div>

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 class Reservation extends Model
 {
@@ -23,6 +24,7 @@ class Reservation extends Model
         'start_time',
         'end_time',
         'purpose',
+        'lecturer_name',
         'participant_count',
         'status',
         'rejection_reason',
@@ -52,6 +54,81 @@ class Reservation extends Model
     public function logs()
     {
         return $this->hasMany(ReservationLog::class);
+    }
+
+    /**
+     * Nama dosen pengajar mata kuliah yang terjadwal di ruangan reservasi ini
+     * pada hari yang sama dengan tanggal reservasi.
+     */
+    public function roomLecturers(): Collection
+    {
+        if (! $this->reservation_date || ! $this->room_id) {
+            return new Collection;
+        }
+
+        $carbonDate = Carbon::parse($this->reservation_date);
+        $rawDay = $carbonDate->isoFormat('dddd');
+        $dayMap = [
+            'senin' => 'senin', 'selasa' => 'selasa', 'rabu' => 'rabu',
+            'kamis' => 'kamis', 'jumat' => 'jumat', 'sabtu' => 'sabtu',
+            'monday' => 'senin', 'tuesday' => 'selasa', 'wednesday' => 'rabu',
+            'thursday' => 'kamis', 'friday' => 'jumat', 'saturday' => 'sabtu',
+        ];
+        $mappedDay = $dayMap[strtolower($rawDay)] ?? '';
+
+        if ($mappedDay === '') {
+            return new Collection;
+        }
+
+        return Schedule::where('room_id', $this->room_id)
+            ->where('day', $mappedDay)
+            ->where('is_active', true)
+            ->whereDate('effective_start_date', '<=', $carbonDate)
+            ->whereDate('effective_end_date', '>=', $carbonDate)
+            ->get()
+            ->map(fn (Schedule $s) => $s->lecturer_name ?? $s->lecturer?->name)
+            ->filter()
+            ->unique()
+            ->values();
+    }
+
+    /**
+     * Jadwal kuliah (dengan nama dosen) di ruangan tertentu pada hari
+     * yang sama dengan tanggal yang diberikan, diurutkan jam mulai.
+     *
+     * @return Collection<int, array{subject: string, lecturer: string, start_time: string, end_time: string}>
+     */
+    public static function daySchedulesFor(int $roomId, string $date): Collection
+    {
+        $carbonDate = Carbon::parse($date);
+        $rawDay = $carbonDate->isoFormat('dddd');
+        $dayMap = [
+            'senin' => 'senin', 'selasa' => 'selasa', 'rabu' => 'rabu',
+            'kamis' => 'kamis', 'jumat' => 'jumat', 'sabtu' => 'sabtu',
+            'monday' => 'senin', 'tuesday' => 'selasa', 'wednesday' => 'rabu',
+            'thursday' => 'kamis', 'friday' => 'jumat', 'saturday' => 'sabtu',
+        ];
+        $mappedDay = $dayMap[strtolower($rawDay)] ?? '';
+
+        if ($mappedDay === '') {
+            return new Collection;
+        }
+
+        return Schedule::where('room_id', $roomId)
+            ->where('day', $mappedDay)
+            ->where('is_active', true)
+            ->whereDate('effective_start_date', '<=', $carbonDate)
+            ->whereDate('effective_end_date', '>=', $carbonDate)
+            ->orderBy('start_time')
+            ->get()
+            ->map(fn (Schedule $s) => [
+                'subject' => $s->subject_name,
+                'lecturer' => $s->lecturer_name ?? $s->lecturer?->name,
+                'start_time' => substr($s->start_time, 0, 5),
+                'end_time' => substr($s->end_time, 0, 5),
+            ])
+            ->filter(fn (array $row) => filled($row['lecturer']))
+            ->values();
     }
 
     protected function startTime(): Attribute

@@ -11,8 +11,19 @@ use Illuminate\View\View;
 
 class StudentVerificationController
 {
+    /**
+     * Defense-in-depth: verifikasi mahasiswa hanya untuk admin global,
+     * meskipun middleware route pernah terlewat.
+     */
+    private function authorizeGlobalAdmin(): void
+    {
+        abort_unless(Auth::user()?->isGlobalAdmin() ?? false, 403, 'Unauthorized action.');
+    }
+
     public function index(): View
     {
+        $this->authorizeGlobalAdmin();
+
         $pendingUsers = User::pendingVerification()
             ->with('role')
             ->orderBy('created_at', 'desc')
@@ -28,11 +39,7 @@ class StudentVerificationController
 
     public function approve(User $user): RedirectResponse
     {
-        // Authorization check
-        $userModel = Auth::user();
-        if (! $userModel->hasRole('admin')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeGlobalAdmin();
 
         // Only approve pending students
         if ($user->role?->slug !== 'mahasiswa') {
@@ -63,11 +70,7 @@ class StudentVerificationController
 
     public function reject(User $user, Request $request): RedirectResponse
     {
-        // Authorization check
-        $userModel = Auth::user();
-        if (! $userModel->hasRole('admin')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeGlobalAdmin();
 
         $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],

@@ -5,6 +5,20 @@
         margin: 0;
         padding: 0;
     }
+
+    /*
+     * Sembunyikan ikon reveal bawaan browser (Edge/IE: ::-ms-reveal, dan
+     * ::-ms-clear untuk field clear) pada input password. Aplikasi sudah
+     * memiliki tombol show/hide sendiri; tanpa rule ini kedua ikon bertumpuk
+     * di tepi kanan input. Rule ini hanya menargetkan pseudo-element bawaan
+     * browser — tidak menonaktifkan password manager/autofill, tidak
+     * menyentuh tombol eye aplikasi, dan diabaikan browser yang tidak
+     * mengenal pseudo-element tersebut.
+     */
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
 }
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

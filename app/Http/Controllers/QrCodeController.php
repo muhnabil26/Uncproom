@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Reservation;
-use BaconQrCode\Renderer\Color\RGB;
-use BaconQrCode\Renderer\Image\PngImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\Factory;
+use App\Models\User;
+use BaconQrCode\Renderer\Color\Rgb;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Renderer\RendererStyle\Fill;
 use BaconQrCode\Writer;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class QrCodeController extends Controller
@@ -17,40 +19,34 @@ class QrCodeController extends Controller
      */
     public function show(Request $request, Reservation $reservation): View
     {
-        // Authorization: hanya pemilik, admin, atau petugas lab terkait yang bisa melihat QR
-        $user = $request->user();
+        $this->authorizeQrAccess($request->user(), $reservation);
 
-        if ($user->id === $reservation->user_id ||
-            $user->hasRole('admin') ||
-            ($user->assignedLabs()->where('rooms.id', $reservation->room_id)->exists())) {
+        $qrCode = null;
 
-            return view('qr.show', compact('reservation'));
+        if ($reservation->status === 'approved' && $reservation->verification_token) {
+            $content = route('public.reservations.verify', $reservation->verification_token);
+            $qrCode = 'data:image/png;base64,'.base64_encode($this->renderQrPng($content, 300));
         }
 
-        abort(403, 'Anda tidak memiliki akses ke QR Code ini.');
+        return view('qr.show', compact('reservation', 'qrCode'));
     }
 
     /**
      * Generate and serve QR Code as PNG image (for PDF/embedding).
      */
-    public function generate(string $token)
+    public function generate(Request $request, string $token): Response
     {
         $reservation = Reservation::where('verification_token', $token)
             ->where('status', 'approved')
             ->firstOrFail();
 
-        $writer = new Writer;
+        $this->authorizeQrAccess($request->user(), $reservation);
+
         $qrContent = route('public.reservations.verify', $token);
 
-        $renderer = new PngImageRenderer(
-            new Factory(300, 0)
-                ->setMargin(10)
-                ->setBackcolor(new RGB(255, 255, 255))
-                ->setFrontcolor(new RGB(0, 0, 0))
-        );
-
-        header('Content-Type: image/png');
-        echo $writer->writeString($qrContent, $renderer);
+        return response($this->renderQrPng($qrContent, 300), 200, [
+            'Content-Type' => 'image/png',
+        ]);
     }
 
     /**
@@ -62,26 +58,47 @@ class QrCodeController extends Controller
             ->where('status', 'approved')
             ->firstOrFail();
 
-        // Check authorization
-        $user = $request->user();
-        if ($user->id !== $reservation->user_id &&
-            ! $user->hasRole('admin') &&
-            ! $user->assignedLabs()->where('rooms.id', $reservation->room_id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke QR Code ini.');
-        }
+        $this->authorizeQrAccess($request->user(), $reservation);
 
-        $writer = new Writer;
         $qrContent = route('public.reservations.verify', $token);
 
         $imagePath = sys_get_temp_dir().'/qr_'.$token.'.png';
-        file_put_contents($imagePath, $writer->writeString(
-            $qrContent,
-            new PngImageRenderer(
-                new Factory(400)
-                    ->setMargin(10)
-            )
-        ));
+        file_put_contents($imagePath, $this->renderQrPng($qrContent, 400));
 
         return response()->download($imagePath, 'QR-'.$reservation->id.'.png')->deleteFileAfterSend();
+    }
+
+    /**
+     * Render QR PNG via bacon-qr-code v3 (GDLibRenderer + Writer(renderer)).
+     */
+    private function renderQrPng(string $content, int $size): string
+    {
+        $renderer = new GDLibRenderer(
+            $size,
+            10,
+            'png',
+            9,
+            Fill::uniformColor(new Rgb(255, 255, 255), new Rgb(0, 0, 0))
+        );
+
+        return (new Writer($renderer))->writeString($content);
+    }
+
+    /**
+     * QR hanya boleh diakses pemilik reservasi, admin global, atau petugas lab
+     * yang ditugaskan pada ruangan reservasi tersebut.
+     */
+    private function authorizeQrAccess(?User $user, Reservation $reservation): void
+    {
+        if ($user === null) {
+            abort(401);
+        }
+
+        if ($user->id === $reservation->user_id ||
+            $user->canProcessReservationForRoom($reservation->room_id)) {
+            return;
+        }
+
+        abort(403, 'Anda tidak memiliki akses ke QR Code ini.');
     }
 }

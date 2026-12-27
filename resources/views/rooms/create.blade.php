@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Tambah Ruangan')
 @section('header-title', 'Tambah Ruangan')
@@ -84,7 +84,7 @@
                         <span class="text-sm text-[#64756B]">{{ $f->name }} <span class="text-[#8FA898] text-xs">{{ $f->category ?? '' }}</span></span>
                     </label>
                     @empty
-                    <p class="text-sm text-[#8FA898]">Belum ada fasilitas. <a href="{{ route('facilities.create') }}" class="text-[#066536]">Tambahkan</a>.</p>
+                    <p class="text-sm text-[#8FA898]">Belum ada fasilitas.@can('create', new \App\Models\Facility) <a href="{{ route('facilities.create') }}" class="text-[#066536]">Tambahkan</a>.@endcan</p>
                     @endforelse
                 </div>
             </div>

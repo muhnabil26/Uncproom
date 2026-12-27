@@ -10,13 +10,18 @@ class MaintenanceReportConcurrencyTest extends TestCase
     protected string $connection = 'mysql_test';
 
     private const BARRIER_TIMEOUT = 15;
-    private const WORKER_TIMEOUT  = 60;
-    private const START_DELAY     = 0.3;
+
+    private const WORKER_TIMEOUT = 60;
+
+    private const START_DELAY = 0.3;
 
     private string $runId = '';
+
     private string $barrierDir = '';
+
     /** @var array<int,array{process resource|false,titles:list<string>,readyFile:string,resultFile:string,doneFile:string}> */
     private array $workers = [];
+
     /** @var list<string> */
     private array $allExpectedTitles = [];
 
@@ -33,7 +38,7 @@ class MaintenanceReportConcurrencyTest extends TestCase
             $this->markTestSkipped('MySQL mysql_test tidak tersedia: '.$e->getMessage());
         }
 
-        $this->runId     = date('YmdHisu');
+        $this->runId = date('YmdHisu');
         $this->barrierDir = storage_path('framework/testing/concurrent/'.$this->runId);
         $this->allExpectedTitles = [];
 
@@ -78,19 +83,19 @@ class MaintenanceReportConcurrencyTest extends TestCase
         $this->seedMinimalData();
 
         $conn = DB::connection($this->connection);
-        $validUserId = (int) ($conn->table('users')->where('role_id', 5)->min('id') ?: 1);
-        $buildingId  = (int) ($conn->table('buildings')->min('id') ?: 1);
-        $roomId      = (int) ($conn->table('rooms')->min('id') ?: 1);
-        $categoryId  = (int) ($conn->table('maintenance_categories')->min('id') ?: 1);
+        $validUserId = (int) ($conn->table('users')->where('role_id', 3)->min('id') ?: 1);
+        $buildingId = (int) ($conn->table('buildings')->min('id') ?: 1);
+        $roomId = (int) ($conn->table('rooms')->min('id') ?: 1);
+        $categoryId = (int) ($conn->table('maintenance_categories')->min('id') ?: 1);
 
         $config = [];
         for ($w = 0; $w < $numWorkers; $w++) {
             $titles = $this->buildTitles($w, $iterations);
             $config[] = [
-                'titles'     => $titles,
-                'userId'     => $validUserId,
+                'titles' => $titles,
+                'userId' => $validUserId,
                 'buildingId' => $buildingId,
-                'roomId'     => $roomId,
+                'roomId' => $roomId,
                 'categoryId' => $categoryId,
             ];
             $this->allExpectedTitles = array_merge($this->allExpectedTitles, $titles);
@@ -115,15 +120,15 @@ class MaintenanceReportConcurrencyTest extends TestCase
 
         if ($conn->table('roles')->count() === 0) {
             $roles = [
-                ['id'=>1,'name'=>'Admin','slug'=>'admin'],
-                ['id'=>2,'name'=>'Dosen','slug'=>'dosen'],
-                ['id'=>3,'name'=>'Mahasiswa','slug'=>'mahasiswa'],
+                ['id' => 1, 'name' => 'Admin', 'slug' => 'admin'],
+                ['id' => 2, 'name' => 'Dosen', 'slug' => 'dosen'],
+                ['id' => 3, 'name' => 'Mahasiswa', 'slug' => 'mahasiswa'],
             ];
             foreach ($roles as $r) {
                 $conn->table('roles')->insertOrIgnore(array_merge($r, [
                     'description' => '',
-                    'created_at'  => now(),
-                    'updated_at'  => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]));
             }
         }
@@ -131,28 +136,28 @@ class MaintenanceReportConcurrencyTest extends TestCase
         if (! $conn->table('users')->where('role_id', 3)->exists()) {
             $conn->table('users')->insert([
                 ['name' => 'Test Student', 'email' => 'conc'.time().'@uncp.test',
-                 'password' => bcrypt('password'), 'role_id' => 3, 'is_active' => true,
-                 'created_at' => now(), 'updated_at' => now()],
+                    'password' => bcrypt('password'), 'role_id' => 3, 'is_active' => true,
+                    'created_at' => now(), 'updated_at' => now()],
             ]);
         }
         if (! $conn->table('buildings')->exists()) {
             $conn->table('buildings')->insert([
                 ['code' => 'G-TEST', 'name' => 'Gedung Test', 'description' => 'Test building',
-                 'created_at' => now(), 'updated_at' => now()],
+                    'created_at' => now(), 'updated_at' => now()],
             ]);
         }
         if (! $conn->table('rooms')->exists()) {
             $bid = (int) ($conn->table('buildings')->min('id') ?: 1);
             $conn->table('rooms')->insert([
                 ['building_id' => $bid, 'code' => 'R-TEST', 'name' => 'Ruang Test',
-                 'type' => 'kelas', 'capacity' => 30, 'floor' => 1, 'is_active' => true,
-                 'created_at' => now(), 'updated_at' => now()],
+                    'type' => 'kelas', 'capacity' => 30, 'floor' => 1, 'is_active' => true,
+                    'created_at' => now(), 'updated_at' => now()],
             ]);
         }
         if (! $conn->table('maintenance_categories')->exists()) {
             $conn->table('maintenance_categories')->insert([
                 ['name' => 'Test Kategori', 'slug' => 'test-kategori', 'description' => 'Test',
-                 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+                    'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
             ]);
         }
     }
@@ -171,12 +176,12 @@ class MaintenanceReportConcurrencyTest extends TestCase
 
         $this->workers = [];
         for ($w = 0; $w < $numWorkers; $w++) {
-            $cfg         = $configs[$w];
-            $readyFile   = $this->barrierDir.'/ready_'.$w;
-            $startFile   = $this->barrierDir.'/START';
-            $doneFile    = $this->barrierDir.'/done_'.$w;
-            $resultFile  = $this->barrierDir.'/results/worker_'.$w.'.json';
-            $titlesFile  = $this->barrierDir.'/workers/worker_'.$w.'.json';
+            $cfg = $configs[$w];
+            $readyFile = $this->barrierDir.'/ready_'.$w;
+            $startFile = $this->barrierDir.'/START';
+            $doneFile = $this->barrierDir.'/done_'.$w;
+            $resultFile = $this->barrierDir.'/results/worker_'.$w.'.json';
+            $titlesFile = $this->barrierDir.'/workers/worker_'.$w.'.json';
 
             $cmd = sprintf(
                 'php artisan %s --run-id=%s --worker-id=%d --titles-file=%s'.
@@ -208,11 +213,11 @@ class MaintenanceReportConcurrencyTest extends TestCase
             fclose($pipes[2]);
 
             $this->workers[$w] = [
-                'process'   => $proc,
-                'titles'    => $cfg['titles'],
+                'process' => $proc,
+                'titles' => $cfg['titles'],
                 'readyFile' => $readyFile,
-                'resultFile'=> $resultFile,
-                'doneFile'  => $doneFile,
+                'resultFile' => $resultFile,
+                'doneFile' => $doneFile,
             ];
         }
 
@@ -262,7 +267,7 @@ class MaintenanceReportConcurrencyTest extends TestCase
         // Collect results
         $results = [];
         foreach ($this->workers as $w => $wInfo) {
-            $status   = proc_close($wInfo['process']);
+            $status = proc_close($wInfo['process']);
             $resultData = null;
             if (file_exists($wInfo['resultFile'])) {
                 $resultData = json_decode(file_get_contents($wInfo['resultFile']), true) ?: null;
@@ -270,8 +275,8 @@ class MaintenanceReportConcurrencyTest extends TestCase
             $results[] = [
                 'worker_id' => $w,
                 'exit_code' => $status,
-                'data'      => $resultData,
-                'titles'    => $wInfo['titles'],
+                'data' => $resultData,
+                'titles' => $wInfo['titles'],
             ];
         }
 
@@ -299,7 +304,7 @@ class MaintenanceReportConcurrencyTest extends TestCase
         );
 
         $numbers = $actualReports->pluck('report_number')->toArray();
-        $unique  = array_unique($numbers);
+        $unique = array_unique($numbers);
         $this->assertCount($expectedCount, $unique, 'Terdeteksi duplikat report_number');
 
         foreach ($numbers as $num) {
@@ -309,8 +314,8 @@ class MaintenanceReportConcurrencyTest extends TestCase
 
     private function verifyCounterMonotonic(): void
     {
-        $today   = now()->toDateString();
-        $conn    = DB::connection($this->connection);
+        $today = now()->toDateString();
+        $conn = DB::connection($this->connection);
         $counter = (int) ($conn->table('maintenance_sequence_numbers')
             ->where('sequence_date', $today)
             ->value('last_number') ?: 0);
@@ -360,7 +365,8 @@ class MaintenanceReportConcurrencyTest extends TestCase
                                     // Orphaned — kill it
                                     exec("taskkill /F /PID {$pid} 2>nul");
                                 }
-                            } catch (\Throwable $_) {}
+                            } catch (\Throwable $_) {
+                            }
                         }
                     }
                 }
@@ -374,7 +380,10 @@ class MaintenanceReportConcurrencyTest extends TestCase
     {
         foreach ($this->workers as $wInfo) {
             if (is_resource($wInfo['process'])) {
-                try { proc_terminate($wInfo['process']); } catch (\Throwable $_) {}
+                try {
+                    proc_terminate($wInfo['process']);
+                } catch (\Throwable $_) {
+                }
                 proc_close($wInfo['process']);
             }
         }
@@ -388,7 +397,8 @@ class MaintenanceReportConcurrencyTest extends TestCase
                     ->table('maintenance_reports')
                     ->where('title', 'like', "CTR-{$this->runId}-%")
                     ->delete();
-            } catch (\Throwable $_) { /* ignore — MySQL may be unavailable */ }
+            } catch (\Throwable $_) { /* ignore — MySQL may be unavailable */
+            }
         }
 
         // Remove barrier directory only if it was created

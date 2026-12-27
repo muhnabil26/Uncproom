@@ -1,17 +1,20 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#102B22">
-    <title>@yield('title', 'UNCP Room') — Dashboard</title>
+    <title>UNCP Room — @yield('title', 'Dashboard')</title>
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
+    @include('partials.favicon')
     @vite(['resources/css/app.css', 'resources/css/dashboard.css'])
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none!important}</style>
     @stack('styles')
+    @include('partials.pwa-register')
 </head>
 <body class="bg-[#F5F8F5] min-h-screen font-sans antialiased text-[#102B22]"
       x-data="{ sidebarOpen: false }">
@@ -75,6 +78,14 @@
                     ],
                     default => [['label'=>'Dashboard','route'=>'dashboard','icon'=>'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>']]
                 };
+                $isGlobalAdmin = auth()->user()?->isGlobalAdmin() ?? false;
+                if ($isGlobalAdmin && $roleSlug === 'admin') {
+                    $navItems[] = ['label'=>'Verifikasi Mahasiswa','route'=>'admin.student-verifications.index','icon'=>'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>'];
+                }
+                if (! $isGlobalAdmin) {
+                    $globalOnlyRoutes = ['maintenance-categories.index', 'admin.master-mahasiswa.index', 'admin.student-verifications.index'];
+                    $navItems = array_values(array_filter($navItems, fn ($item) => ! in_array($item['route'], $globalOnlyRoutes, true)));
+                }
             @endphp
 
             @foreach ($navItems as $item)
@@ -112,7 +123,7 @@
             </a>
             <form method="POST" action="{{ route('logout') }}" class="mt-1">
                 @csrf
-                <button type="submit" class="uncp-sidebar-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:text-red-300">
+                <button type="submit" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:text-red-300 hover:bg-[#1B4032] transition-colors duration-150">
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                     </svg>

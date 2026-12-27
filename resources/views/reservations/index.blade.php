@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Reservasi Ruangan')
 @section('header-title', 'Reservasi')
@@ -31,7 +31,7 @@
                     <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>Kedaluwarsa</option>
                 </select>
                 @auth
-                @if (auth()->user()->hasRole('admin') && isset($users) && count($users) > 0)
+                @if (auth()->user()->isGlobalAdmin() && isset($users) && count($users) > 0)
                 <select name="user" class="uncp-select w-full sm:w-40">
                     <option value="">Semua Pengguna</option>
                     @foreach ($users as $u)
@@ -105,7 +105,7 @@
                         </td>
                         <td class="text-right space-x-2">
                             <a href="{{ route('reservations.show', $r) }}" class="text-[#087A43] hover:text-[#066536] text-xs font-medium transition-colors">Detail</a>
-                            @can('update', $r)
+                            @can('approve', $r)
                             <a href="{{ route('reservations.edit', $r) }}" class="text-[#8FA898] hover:text-[#102B22] text-xs transition-colors">Proses</a>
                             @endcan
                             @can('delete', $r)

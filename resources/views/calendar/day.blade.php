@@ -1,4 +1,4 @@
-﻿<div class="uncp-card p-6">
+<div class="uncp-card p-6">
     {{-- Header --}}
     <div class="flex items-start justify-between mb-5 pb-4 border-b border-[rgba(226,232,240,0.85)]">
         <div>
@@ -38,7 +38,7 @@
             $roomReservations = $reservations->where('room_id', $room->id);
         @endphp
 
-        <div class="calendar-day-room-card">
+        <div class="calendar-day-room-card flex flex-col">
             {{-- Room Header --}}
             <div class="flex items-start justify-between mb-3">
                 <div>
@@ -84,6 +84,18 @@
                     @endif
                 </div>
                 @endforeach
+            </div>
+            @endif
+
+            @if ($showQuickReserve ?? false)
+            <div class="mt-auto pt-3 border-t border-[#E0E9E2]">
+                @include('calendar.partials.quick-reserve-button', [
+                    'room' => $room,
+                    'date' => $quickReserveDay['date'] ?? null,
+                    'enabled' => $quickReserveDay['enabled'] ?? false,
+                    'disabledReason' => $quickReserveDay['disabled_reason'] ?? null,
+                    'showDateCaption' => $showDateCaption ?? false,
+                ])
             </div>
             @endif
         </div>

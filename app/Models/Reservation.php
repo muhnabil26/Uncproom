@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
-use BaconQrCode\Renderer\Image\PngImageRenderer;
-use BaconQrCode\Renderer\Image\SvgImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\Factory;
+use BaconQrCode\Renderer\Color\Rgb;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\Fill;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -131,6 +135,44 @@ class Reservation extends Model
             ->values();
     }
 
+    /**
+     * Aturan cutoff pengajuan: reservasi harus diajukan minimal 1 jam sebelum
+     * waktu mulai (tepat 1 jam diperbolehkan). Perbandingan memakai waktu
+     * server yang dipotong ke awal menit dan timezone aplikasi Asia/Jakarta.
+     */
+    public static function isWithinSubmissionWindow(string $date, string $startTime, ?Carbon $now = null): bool
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Jakarta');
+        $reference = ($now ?? Carbon::now($timezone))->copy()->setTimezone($timezone)->startOfMinute();
+        $start = Carbon::createFromFormat('!Y-m-d H:i', $date.' '.$startTime, $timezone);
+
+        if (! $start instanceof Carbon) {
+            return false;
+        }
+
+        return $start->greaterThanOrEqualTo($reference->copy()->addHour());
+    }
+
+    /**
+     * Jam mulai paling awal (H:i) yang valid untuk tanggal yang diberikan.
+     * Mengembalikan null untuk tanggal mendatang (tidak dibatasi waktu sekarang)
+     * maupun hari ini yang sudah tidak memiliki jam valid (melewati tengah malam).
+     */
+    public static function earliestStartForDate(string $date, ?Carbon $now = null): ?string
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Jakarta');
+        $reference = ($now ?? Carbon::now($timezone))->copy()->setTimezone($timezone)->startOfMinute();
+        $targetDate = Carbon::createFromFormat('!Y-m-d', $date, $timezone);
+
+        if (! $targetDate instanceof Carbon || $targetDate->toDateString() !== $reference->toDateString()) {
+            return null;
+        }
+
+        $earliest = $reference->copy()->addHour();
+
+        return $earliest->toDateString() === $reference->toDateString() ? $earliest->format('H:i') : null;
+    }
+
     protected function startTime(): Attribute
     {
         return Attribute::make(
@@ -148,6 +190,19 @@ class Reservation extends Model
     public function scopeActive($query)
     {
         return $query->whereIn('status', ['pending', 'approved']);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isGlobalAdmin()) {
+            return $query;
+        }
+
+        if ($user->isLabOfficer()) {
+            return $query->whereIn('room_id', $user->assignedLabIds());
+        }
+
+        return $query->where('user_id', $user->id);
     }
 
     public function scopeDate($query, $date)
@@ -188,6 +243,14 @@ class Reservation extends Model
     {
         parent::boot();
 
+        static::creating(function (Reservation $reservation) {
+            // Reservasi yang dibuat langsung dengan status approved (mis. import
+            // atau seeder) tetap harus memiliki token verifikasi QR.
+            if ($reservation->status === 'approved' && ! $reservation->verification_token) {
+                $reservation->verification_token = bin2hex(random_bytes(16));
+            }
+        });
+
         static::updating(function (Reservation $reservation) {
             // Generate a secure random token when status is first set to approved.
             if ($reservation->isDirty('status') && $reservation->status === 'approved' && ! $reservation->verification_token) {
@@ -205,7 +268,7 @@ class Reservation extends Model
     }
 
     /**
-     * Get the base64-encoded SVG QR code for this reservation's verification URL.
+     * Get the SVG QR code for this reservation's verification URL (Bacon v3).
      */
     public function getQrCodeSvgAttribute(): string
     {
@@ -213,13 +276,14 @@ class Reservation extends Model
             return '';
         }
 
-        $writer = new Writer;
-        $qrCode = $writer->writeString(
-            route('public.reservations.verify', $this->verification_token),
-            SvgImageRenderer::class
+        $renderer = new ImageRenderer(
+            new RendererStyle(300, 4),
+            new SvgImageBackEnd
         );
 
-        return $qrCode;
+        return (new Writer($renderer))->writeString(
+            route('public.reservations.verify', $this->verification_token)
+        );
     }
 
     /**
@@ -235,7 +299,7 @@ class Reservation extends Model
     }
 
     /**
-     * Generate QR Code as PNG data URL (for PDF/embedding).
+     * Generate QR Code as PNG data URL (for PDF/embedding) via Bacon v3.
      */
     public function getQrCodePngDataUriAttribute(): string
     {
@@ -243,15 +307,17 @@ class Reservation extends Model
             return '';
         }
 
-        $writer = new Writer;
-        $content = route('public.reservations.verify', $this->verification_token);
+        $renderer = new GDLibRenderer(
+            200,
+            10,
+            'png',
+            9,
+            Fill::uniformColor(new Rgb(255, 255, 255), new Rgb(0, 0, 0))
+        );
 
-        ob_start();
-        $writer->writeString($content, new PngImageRenderer(
-            new Factory(200, 0)
-                ->setMargin(10)
-        ));
-        $pngData = ob_get_clean();
+        $pngData = (new Writer($renderer))->writeString(
+            route('public.reservations.verify', $this->verification_token)
+        );
 
         return 'data:image/png;base64,'.base64_encode($pngData);
     }

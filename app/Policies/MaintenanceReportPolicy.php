@@ -14,7 +14,7 @@ class MaintenanceReportPolicy
 
     public function view(User $user, MaintenanceReport $report): bool
     {
-        if ($user->hasRole('admin')) {
+        if ($user->isGlobalAdmin()) {
             return true;
         }
 
@@ -32,7 +32,7 @@ class MaintenanceReportPolicy
 
     public function update(User $user, MaintenanceReport $report): bool
     {
-        if ($user->hasRole('admin')) {
+        if ($user->isGlobalAdmin()) {
             return true;
         }
 
@@ -45,7 +45,7 @@ class MaintenanceReportPolicy
 
     public function delete(User $user, MaintenanceReport $report): bool
     {
-        if ($user->hasRole('admin')) {
+        if ($user->isGlobalAdmin()) {
             return true;
         }
 

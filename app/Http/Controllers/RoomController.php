@@ -42,6 +42,8 @@ class RoomController extends Controller
 
     public function create(): View
     {
+        abort_if(! auth()->user()?->can('create', new Room), 403);
+
         $buildings = Building::active()->orderBy('name')->get();
         $facilities = Facility::active()->orderBy('name')->get();
 
@@ -71,7 +73,7 @@ class RoomController extends Controller
         }
 
         $room = Room::create($data);
-        $room->facilities()->sync($request->input('facility_ids', []));
+        $room->facilities()->sync($data['facility_ids'] ?? []);
 
         return redirect()->route('rooms.index')
             ->with('success', 'Ruangan berhasil ditambahkan.');
@@ -113,7 +115,7 @@ class RoomController extends Controller
         }
 
         $room->update($data);
-        $room->facilities()->sync($request->input('facility_ids', []));
+        $room->facilities()->sync($data['facility_ids'] ?? []);
 
         return redirect()->route('rooms.index')
             ->with('success', 'Ruangan berhasil diperbarui.');

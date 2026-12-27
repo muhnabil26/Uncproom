@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Schedule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,10 @@ class UpdateScheduleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $schedule = $this->route('schedule');
+
+        return $schedule instanceof Schedule
+            && ($this->user()?->can('update', $schedule) ?? false);
     }
 
     public function rules(): array

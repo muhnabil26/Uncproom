@@ -19,7 +19,7 @@ class RoomPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasRole('admin');
+        return $user->isGlobalAdmin();
     }
 
     public function update(User $user, Room $room): bool
@@ -29,6 +29,6 @@ class RoomPolicy
 
     public function delete(User $user, Room $room): bool
     {
-        return $user->canManageLab($room);
+        return $user->isGlobalAdmin();
     }
 }

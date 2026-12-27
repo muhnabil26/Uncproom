@@ -1,4 +1,4 @@
-﻿@extends('layouts.auth')
+@extends('layouts.auth')
 
 @section('title', 'Daftar Mahasiswa')
 
@@ -89,7 +89,7 @@
                     <label for="nama" class="block text-sm font-medium text-[#64756B] mb-1.5">Nama Lengkap</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                         </div>
                         <input type="text" name="nama" id="nama" value="{{ old('nama') }}" required placeholder="Nama lengkap sesuai KRS"
                             class="w-full pl-11 pr-4 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm placeholder-[#8FA898] focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200">
@@ -102,7 +102,7 @@
                     <label for="nim" class="block text-sm font-medium text-[#64756B] mb-1.5">NIM</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
                         </div>
                         <input type="text" name="nim" id="nim" value="{{ old('nim') }}" required autocomplete="off" placeholder="10 digit NIM" maxlength="10" inputmode="numeric" pattern="[0-9]*"
                             class="w-full pl-11 pr-4 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm placeholder-[#8FA898] focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200">
@@ -115,7 +115,7 @@
                     <label for="fakultas" class="block text-sm font-medium text-[#64756B] mb-1.5">Fakultas</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                         </div>
                         <select name="fakultas" id="fakultas" required onchange="onFakultasChange(this.value)"
                             class="w-full pl-11 pr-4 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm appearance-none focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200 cursor-pointer">
@@ -124,7 +124,7 @@
                             <option value="Bahasa Indonesia" {{ old('fakultas')==='Bahasa Indonesia'?'selected':'' }}>Bahasa Indonesia</option>
                             <option value="Informatika" {{ old('fakultas')==='Informatika'?'selected':'' }}>Informatika</option>
                         </select>
-                        <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none"><svg class="w-4 h-4 text-white/55" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+                        <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none"><svg class="w-4 h-4 text-[#8FA898]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
                     </div>
                     @error('fakultas') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
                 </div>
@@ -134,7 +134,7 @@
                     <label for="program_studi" class="block text-sm font-medium text-[#64756B] mb-1.5">Program Studi</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
                         </div>
                         <select name="program_studi" id="program_studi"
                             class="w-full pl-11 pr-4 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm appearance-none focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200 cursor-pointer">
@@ -144,7 +144,7 @@
                             <option value="Web Development" {{ old('program_studi')==='Web Development'?'selected':'' }}>Web Development</option>
                             <option value="Rekayasa Perangkat Lunak" {{ old('program_studi')==='Rekayasa Perangkat Lunak'?'selected':'' }}>Rekayasa Perangkat Lunak (RPL)</option>
                         </select>
-                        <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none"><svg class="w-4 h-4 text-white/55" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+                        <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none"><svg class="w-4 h-4 text-[#8FA898]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
                     </div>
                     @error('program_studi') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
                 </div>
@@ -154,12 +154,12 @@
                     <label for="password" class="block text-sm font-medium text-[#64756B] mb-1.5">Password</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <input type="password" name="password" id="password" required minlength="6" placeholder="Minimal 6 karakter"
+                        <input type="password" name="password" id="password" required minlength="6" autocomplete="new-password" placeholder="Minimal 6 karakter"
                             class="w-full pl-11 pr-11 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm placeholder-[#8FA898] focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200">
-                        <button type="button" onclick="togglePassword('password', this)"
-                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-white/55 hover:text-[#102B22] transition-colors">
+                        <button type="button" onclick="togglePassword('password', this)" aria-label="Tampilkan password" aria-pressed="false"
+                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#8FA898] group-focus-within:text-[#087A43] hover:text-[#102B22] transition-colors">
                             <svg class="w-5 h-5 eye-open" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             <svg class="w-5 h-5 eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                         </button>
@@ -173,12 +173,12 @@
                     <label for="password_confirmation" class="block text-sm font-medium text-[#64756B] mb-1.5">Konfirmasi Password</label>
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                            <svg class="w-5 h-5 text-white/55 group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            <svg class="w-5 h-5 text-[#8FA898] group-focus-within:text-[#087A43] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <input type="password" name="password_confirmation" id="password_confirmation" required minlength="6" placeholder="Ulangi password"
+                        <input type="password" name="password_confirmation" id="password_confirmation" required minlength="6" autocomplete="new-password" placeholder="Ulangi password"
                             class="w-full pl-11 pr-11 py-3 bg-white border border-[#E0E9E2] rounded-xl text-[#102B22] text-sm placeholder-[#8FA898] focus:outline-none focus:border-[#087A43] focus:ring-2 focus:ring-[#087A43]/[20] transition-all duration-200">
-                        <button type="button" onclick="togglePassword('password_confirmation', this)"
-                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-white/55 hover:text-[#102B22] transition-colors">
+                        <button type="button" onclick="togglePassword('password_confirmation', this)" aria-label="Tampilkan password" aria-pressed="false"
+                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#8FA898] group-focus-within:text-[#087A43] hover:text-[#102B22] transition-colors">
                             <svg class="w-5 h-5 eye-open" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             <svg class="w-5 h-5 eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                         </button>
@@ -195,7 +195,7 @@
                 <p class="text-xs text-[#64756B]">Sudah punya akun?
                     <a href="{{ route('login') }}" class="text-[#066536] hover:text-[#087A43] font-medium transition-colors">Masuk di sini</a>
                 </p>
-                <p class="text-xs text-white/55 mt-2">© 2026 UNCP Room — SIRU UC Palopo</p>
+                <p class="text-xs text-[#8FA898] mt-2">© 2026 UNCP Room — SIRU UC Palopo</p>
             </div>
         </div>
     </div>
@@ -226,18 +226,5 @@
         onFakultasChange('Informatika');
     }
 })();
-
-window.togglePassword = function(inputId, btn) {
-    var input = document.getElementById(inputId);
-    if (!input) return;
-    var isHidden = input.type === 'password';
-    input.type = isHidden ? 'text' : 'password';
-    var eyeOpen = btn.querySelector('.eye-open');
-    var eyeClosed = btn.querySelector('.eye-closed');
-    if (eyeOpen && eyeClosed) {
-        eyeOpen.classList.toggle('hidden', isHidden);
-        eyeClosed.classList.toggle('hidden', !isHidden);
-    }
-};
 </script>
 @endpush

@@ -22,7 +22,7 @@ class RoomTest extends TestCase
 
     private function makeAdmin(): User
     {
-        return User::factory()->superAdmin()->create();
+        return User::factory()->globalAdmin()->create();
     }
 
     private function makePetugasLab(User $user): User

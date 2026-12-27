@@ -39,10 +39,16 @@ class MaintenanceAttachment extends Model
 
     public function getUrlAttribute(): ?string
     {
-        if (empty($this->file_path)) {
+        if (empty($this->file_path) || empty($this->maintenance_report_id)) {
             return null;
         }
 
-        return asset('storage/'.$this->file_path);
+        // Protected delivery route: authorization is enforced server-side
+        // via MaintenanceReportPolicy::view. Direct /storage/ URLs for
+        // pre-existing files remain a documented residual risk.
+        return route('maintenance-reports.attachments.show', [
+            'maintenance_report' => $this->maintenance_report_id,
+            'attachment' => $this->id,
+        ]);
     }
 }

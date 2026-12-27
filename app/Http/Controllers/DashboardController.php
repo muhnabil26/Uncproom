@@ -22,7 +22,9 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         return match ($user->role?->slug) {
-            'admin' => $this->adminDashboard($user),
+            'admin' => $user->isLabOfficer()
+                ? $this->labDashboard($user)
+                : $this->adminDashboard($user),
             'dosen' => $this->dosenDashboard($user),
             'mahasiswa' => $this->mahasiswaDashboard($user),
             default => abort(403),
@@ -81,7 +83,7 @@ class DashboardController extends Controller
 
     private function labDashboard(User $user): View
     {
-        $assignedLabIds = $user->assignedLabs()->pluck('rooms.id');
+        $assignedLabIds = $user->validAssignedLabs()->pluck('rooms.id');
 
         $stats = [
             'total_assigned_labs' => $assignedLabIds->count(),
@@ -105,7 +107,7 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        $assignedLabs = $user->assignedLabs()->with('building')->get();
+        $assignedLabs = $user->validAssignedLabs()->with('building')->get();
 
         return view('dashboard.lab', compact('stats', 'pendingApprovals', 'recentReservations', 'assignedLabs'));
     }

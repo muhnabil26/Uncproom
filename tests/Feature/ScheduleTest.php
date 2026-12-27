@@ -20,17 +20,22 @@ class ScheduleTest extends TestCase
 
     private function makeAdmin(): User
     {
-        return User::factory()->superAdmin()->create();
+        return User::factory()->globalAdmin()->create();
     }
 
     private function makePetugasLab(): User
     {
-        return User::factory()->state(['role_id' => 3])->create();
+        return User::factory()->state(['role_id' => 1])->create();
     }
 
     private function makeDosen(): User
     {
         return User::factory()->state(['role_id' => 2])->create();
+    }
+
+    private function makeMahasiswa(): User
+    {
+        return User::factory()->state(['role_id' => 3])->create();
     }
 
     // ── guest ─────────────────────────────────────────────────────────────
@@ -217,14 +222,90 @@ class ScheduleTest extends TestCase
         $schedule = Schedule::factory()->create(['room_id' => $lab->id]);
 
         $this->assertTrue($petugas->can('update', $schedule));
+        $this->assertTrue($petugas->can('delete', $schedule));
     }
 
     public function test_petugas_lab_cannot_manage_other_room_schedule(): void
     {
         $petugas = $this->makePetugasLab();
-        $otherRoom = Room::factory()->create();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherRoom = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab);
         $schedule = Schedule::factory()->create(['room_id' => $otherRoom->id]);
 
         $this->assertFalse($petugas->can('update', $schedule));
+        $this->assertFalse($petugas->can('delete', $schedule));
+    }
+
+    public function test_dosen_with_fake_lab_assignment_cannot_manage_schedule(): void
+    {
+        $dosen = $this->makeDosen();
+        $lab = Room::factory()->create(['type' => 'laboratorium']);
+        $dosen->assignedLabs()->attach($lab);
+        $schedule = Schedule::factory()->create(['room_id' => $lab->id]);
+
+        $this->assertFalse($dosen->can('update', $schedule));
+        $this->assertFalse($dosen->can('delete', $schedule));
+    }
+
+    public function test_mahasiswa_with_fake_lab_assignment_cannot_manage_schedule(): void
+    {
+        $mahasiswa = $this->makeMahasiswa();
+        $lab = Room::factory()->create(['type' => 'laboratorium']);
+        $mahasiswa->assignedLabs()->attach($lab);
+        $schedule = Schedule::factory()->create(['room_id' => $lab->id]);
+
+        $this->assertFalse($mahasiswa->can('update', $schedule));
+        $this->assertFalse($mahasiswa->can('delete', $schedule));
+    }
+
+    public function test_petugas_lab_cannot_create_schedule_outside_assigned_lab(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab);
+
+        $data = [
+            'room_id' => $otherLab->id,
+            'subject_name' => 'Jadwal Lab Lain',
+            'day' => 'senin',
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+            'effective_start_date' => '2025-09-01',
+            'effective_end_date' => '2025-12-31',
+            'semester' => 'ganjil 2025/2026',
+            'academic_year' => '2025/2026',
+        ];
+
+        $this->actingAs($petugas)
+            ->post(route('schedules.store'), $data)
+            ->assertForbidden();
+    }
+
+    public function test_petugas_lab_cannot_move_schedule_to_other_lab(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab);
+        $schedule = Schedule::factory()->create(['room_id' => $assignedLab->id]);
+
+        $data = [
+            'room_id' => $otherLab->id,
+            'subject_name' => $schedule->subject_name,
+            'lecturer_name' => $schedule->lecturer_name,
+            'day' => $schedule->day,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+            'effective_start_date' => $schedule->effective_start_date->format('Y-m-d'),
+            'effective_end_date' => $schedule->effective_end_date->format('Y-m-d'),
+            'semester' => $schedule->semester,
+            'academic_year' => $schedule->academic_year,
+        ];
+
+        $this->actingAs($petugas)
+            ->put(route('schedules.update', $schedule), $data)
+            ->assertForbidden();
     }
 }

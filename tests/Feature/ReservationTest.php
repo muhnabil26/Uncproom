@@ -24,7 +24,7 @@ class ReservationTest extends TestCase
 
     private function makeAdmin(): User
     {
-        return User::factory()->superAdmin()->create();
+        return User::factory()->globalAdmin()->create();
     }
 
     private function makePetugasLab(): User
@@ -358,26 +358,103 @@ class ReservationTest extends TestCase
         $this->assertTrue($admin->can('update', $reservation));
     }
 
-    // ── non-admin cannot create via direct API bypass ────────────────────
-    public function test_student_can_list_all_reservations(): void
+    // ── scoping daftar & detail reservasi ────────────────────────────────
+    public function test_student_only_sees_own_reservations(): void
     {
-        $student = $this->makeMahasiswa();
-        $admin = $this->makeAdmin();
-
-        // Student creates one reservation
+        $studentA = $this->makeMahasiswa();
+        $studentB = $this->makeMahasiswa();
         $room = Room::factory()->create();
-        Reservation::factory()->create(['user_id' => $student->id, 'room_id' => $room->id]);
-        Reservation::factory()->create(['user_id' => $admin->id, 'room_id' => $room->id]);
 
-        $response = $this->actingAs($student)
+        Reservation::factory()->create([
+            'user_id' => $studentA->id,
+            'room_id' => $room->id,
+            'purpose' => 'Reservasi milik A',
+        ]);
+        Reservation::factory()->create([
+            'user_id' => $studentB->id,
+            'room_id' => $room->id,
+            'purpose' => 'Reservasi milik B',
+        ]);
+
+        $response = $this->actingAs($studentA)
             ->get(route('reservations.index'));
 
         $response->assertOk();
-        // Both show up since any authenticated user can list all by default per requirement
-        $this->assertEquals(2, $response->viewData('reservations')->total());
+        $this->assertSame(1, $response->viewData('reservations')->total());
+        $response->assertSee($studentA->name);
+        $response->assertDontSee($studentB->name);
     }
 
-    public function test_student_can_view_rejected_reservation_detail_read_only(): void
+    public function test_dosen_only_sees_own_reservations(): void
+    {
+        $dosen = User::factory()->create([
+            'role_id' => Role::where('slug', 'dosen')->firstOrFail()->id,
+        ]);
+        $otherDosen = User::factory()->create([
+            'role_id' => Role::where('slug', 'dosen')->firstOrFail()->id,
+        ]);
+        $room = Room::factory()->create();
+
+        Reservation::factory()->create([
+            'user_id' => $dosen->id,
+            'room_id' => $room->id,
+            'purpose' => 'Reservasi dosen sendiri',
+        ]);
+        Reservation::factory()->create([
+            'user_id' => $otherDosen->id,
+            'room_id' => $room->id,
+            'purpose' => 'Reservasi dosen lain',
+        ]);
+
+        $response = $this->actingAs($dosen)
+            ->get(route('reservations.index'));
+
+        $response->assertOk();
+        $this->assertSame(1, $response->viewData('reservations')->total());
+        $response->assertSee($dosen->name);
+        $response->assertDontSee($otherDosen->name);
+    }
+
+    public function test_admin_can_see_all_reservations(): void
+    {
+        $admin = $this->makeAdmin();
+        $room = Room::factory()->create();
+
+        Reservation::factory()->count(3)->create(['room_id' => $room->id]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('reservations.index'));
+
+        $response->assertOk();
+        $this->assertSame(3, $response->viewData('reservations')->total());
+    }
+
+    public function test_lab_officer_only_sees_assigned_lab_reservations(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium', 'name' => 'Lab Ditugaskan']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium', 'name' => 'Lab Lain']);
+        $petugas->assignedLabs()->attach($assignedLab->id);
+
+        Reservation::factory()->create([
+            'room_id' => $assignedLab->id,
+            'purpose' => 'Reservasi lab saya',
+        ]);
+        Reservation::factory()->create([
+            'room_id' => $otherLab->id,
+            'purpose' => 'Reservasi lab lain',
+        ]);
+
+        $response = $this->actingAs($petugas)
+            ->get(route('reservations.index'));
+
+        $response->assertOk();
+        $this->assertSame(1, $response->viewData('reservations')->total());
+        $response->assertSee('Lab Ditugaskan');
+        $response->assertDontSee('Lab Lain');
+    }
+
+    public function test_student_cannot_view_other_student_reservation_detail(): void
     {
         $owner = $this->makeMahasiswa();
         $viewer = $this->makeMahasiswa();
@@ -387,7 +464,21 @@ class ReservationTest extends TestCase
             'rejection_reason' => 'Ruangan sedang dipakai',
         ]);
 
-        $response = $this->actingAs($viewer)
+        $this->actingAs($viewer)
+            ->get(route('reservations.show', $reservation))
+            ->assertForbidden();
+    }
+
+    public function test_owner_can_view_own_rejected_reservation_detail_read_only(): void
+    {
+        $owner = $this->makeMahasiswa();
+        $reservation = Reservation::factory()->create([
+            'user_id' => $owner->id,
+            'status' => 'rejected',
+            'rejection_reason' => 'Ruangan sedang dipakai',
+        ]);
+
+        $response = $this->actingAs($owner)
             ->get(route('reservations.show', $reservation));
 
         $response->assertOk();
@@ -396,6 +487,81 @@ class ReservationTest extends TestCase
         $response->assertDontSee('name="status" value="approved"', false);
         $response->assertDontSee('name="status" value="rejected"', false);
         $response->assertDontSee('name="status" value="cancelled"', false);
+    }
+
+    public function test_dosen_cannot_view_other_users_reservation_detail(): void
+    {
+        $dosen = User::factory()->create([
+            'role_id' => Role::where('slug', 'dosen')->firstOrFail()->id,
+        ]);
+        $student = $this->makeMahasiswa();
+        $reservation = Reservation::factory()->create(['user_id' => $student->id]);
+
+        $this->actingAs($dosen)
+            ->get(route('reservations.show', $reservation))
+            ->assertForbidden();
+    }
+
+    public function test_lab_officer_can_view_assigned_lab_reservation_but_not_other_lab(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab->id);
+
+        $assignedReservation = Reservation::factory()->create(['room_id' => $assignedLab->id]);
+        $otherReservation = Reservation::factory()->create(['room_id' => $otherLab->id]);
+
+        $this->actingAs($petugas)
+            ->get(route('reservations.show', $assignedReservation))
+            ->assertOk();
+
+        $this->actingAs($petugas)
+            ->get(route('reservations.show', $otherReservation))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_view_any_reservation_detail(): void
+    {
+        $admin = $this->makeAdmin();
+        $reservation = Reservation::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('reservations.show', $reservation))
+            ->assertOk();
+    }
+
+    public function test_lab_officer_can_process_assigned_lab_reservation(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab->id);
+        $reservation = Reservation::factory()->create([
+            'room_id' => $assignedLab->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($petugas)
+            ->put(route('reservations.update', $reservation), ['status' => 'approved'])
+            ->assertRedirect(route('reservations.index'));
+
+        $this->assertSame('approved', $reservation->fresh()->status);
+    }
+
+    public function test_lab_officer_cannot_process_other_lab_reservation(): void
+    {
+        $petugas = $this->makePetugasLab();
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab->id);
+        $reservation = Reservation::factory()->create([
+            'room_id' => $otherLab->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($petugas)
+            ->put(route('reservations.update', $reservation), ['status' => 'approved'])
+            ->assertForbidden();
     }
 
     // ── form structure: edit page ─────────────────────────────────────

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsureGlobalAdmin;
 use App\Http\Middleware\EnsureStudentVerified;
 use App\Http\Middleware\MustChangePassword;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => CheckRole::class,
+            'global.admin' => EnsureGlobalAdmin::class,
             'must.change.password' => MustChangePassword::class,
             'ensure.student.verified' => EnsureStudentVerified::class,
         ]);

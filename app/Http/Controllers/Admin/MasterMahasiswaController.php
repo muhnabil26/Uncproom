@@ -14,17 +14,17 @@ use Illuminate\View\View;
 class MasterMahasiswaController
 {
     /**
-     * Defense-in-depth: data induk mahasiswa hanya boleh diakses admin,
+     * Defense-in-depth: data induk mahasiswa hanya boleh diakses admin global,
      * meskipun middleware route pernah terlewat.
      */
-    private function authorizeAdmin(): void
+    private function authorizeGlobalAdmin(): void
     {
-        abort_unless(Auth::user()?->hasRole('admin'), 403, 'Unauthorized action.');
+        abort_unless(Auth::user()?->isGlobalAdmin() ?? false, 403, 'Unauthorized action.');
     }
 
     public function index(Request $request): View
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         $search = $request->string('search')->trim()->toString();
         $status = $request->string('status')->trim()->toString();
@@ -56,6 +56,8 @@ class MasterMahasiswaController
 
     public function updateStatus(UpdateMasterMahasiswaStatusRequest $request, MasterMahasiswa $masterMahasiswa): RedirectResponse
     {
+        $this->authorizeGlobalAdmin();
+
         $masterMahasiswa->update([
             'status_mahasiswa' => $request->validated('status_mahasiswa'),
         ]);
@@ -67,6 +69,8 @@ class MasterMahasiswaController
 
     public function import(ImportMasterMahasiswaRequest $request, MasterMahasiswaImporter $importer): RedirectResponse
     {
+        $this->authorizeGlobalAdmin();
+
         $file = $request->file('file');
         $path = $file->getRealPath();
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,6 +17,11 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    /** @var array<int, int>|null */
+    private ?array $assignedLabIdsCache = null;
+
+    private ?bool $hasLabAssignmentsCache = null;
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
@@ -24,6 +30,11 @@ class User extends Authenticatable
     public function assignedLabs(): BelongsToMany
     {
         return $this->belongsToMany(Room::class, 'lab_assignments')->withTimestamps();
+    }
+
+    public function validAssignedLabs(): BelongsToMany
+    {
+        return $this->assignedLabs()->where('rooms.type', Room::TYPE_LABORATORIUM);
     }
 
     public function approvedBy(): BelongsTo
@@ -72,13 +83,111 @@ class User extends Authenticatable
         return $query->where('is_active', true);
     }
 
+    public function scopeReviewersForRoom(Builder $query, Room $room): Builder
+    {
+        $query->whereHas('role', fn (Builder $role) => $role->where('slug', 'admin'));
+
+        if ($room->type !== Room::TYPE_LABORATORIUM) {
+            return $query->whereDoesntHave('assignedLabs');
+        }
+
+        return $query->where(function (Builder $sub) use ($room): void {
+            $sub->whereDoesntHave('assignedLabs')
+                ->orWhereHas('assignedLabs', fn (Builder $labs) => $labs->where('rooms.id', $room->id));
+        });
+    }
+
+    public function scopeAssignableMaintenanceStaff(Builder $query, Room $room): Builder
+    {
+        return $query->active()->reviewersForRoom($room);
+    }
+
     public function canManageLab(Room $room): bool
     {
-        if ($this->hasRole(['admin'])) {
+        if (! $this->hasRole('admin')) {
+            return false;
+        }
+
+        if ($this->isGlobalAdmin()) {
             return true;
         }
 
-        return false;
+        if ($room->type !== Room::TYPE_LABORATORIUM) {
+            return false;
+        }
+
+        return in_array($room->id, $this->assignedLabIds(), true);
+    }
+
+    public function canManageRoomId(int $roomId): bool
+    {
+        if (! $this->hasRole('admin')) {
+            return false;
+        }
+
+        if ($this->isGlobalAdmin()) {
+            return true;
+        }
+
+        return in_array($roomId, $this->assignedLabIds(), true);
+    }
+
+    /**
+     * Admin tanpa penugasan laboratorium berperan sebagai admin global.
+     * Admin dengan penugasan lab adalah petugas lab yang aksesnya
+     * dibatasi pada lab yang ditugaskan.
+     */
+    public function isGlobalAdmin(): bool
+    {
+        return $this->hasRole('admin') && ! $this->hasLabAssignments();
+    }
+
+    public function isLabOfficer(): bool
+    {
+        return $this->hasRole('admin') && $this->hasLabAssignments();
+    }
+
+    public function hasLabAssignments(): bool
+    {
+        if ($this->hasLabAssignmentsCache === null) {
+            $this->hasLabAssignmentsCache = $this->assignedLabs()->exists();
+        }
+
+        return $this->hasLabAssignmentsCache;
+    }
+
+    /**
+     * ID ruangan/lab yang ditugaskan ke pengguna. Di-cache per instance agar
+     * pengecekan policy per baris tidak menimbulkan query berulang.
+     *
+     * @return array<int, int>
+     */
+    public function assignedLabIds(): array
+    {
+        if ($this->assignedLabIdsCache === null) {
+            $this->assignedLabIdsCache = $this->validAssignedLabs()
+                ->pluck('rooms.id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        return $this->assignedLabIdsCache;
+    }
+
+    /**
+     * Apakah pengguna berwenang memproses (approve/reject) reservasi pada
+     * ruangan tertentu. Admin global boleh semua ruangan; petugas lab hanya
+     * ruangan/lab yang ditugaskan kepadanya.
+     */
+    public function canProcessReservationForRoom(int $roomId): bool
+    {
+        return $this->canManageRoomId($roomId);
+    }
+
+    public function forgetAssignedLabIdsCache(): void
+    {
+        $this->assignedLabIdsCache = null;
+        $this->hasLabAssignmentsCache = null;
     }
 
     public function getIsMahasiswaAttribute(): bool

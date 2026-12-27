@@ -112,6 +112,16 @@ class ReportsExportTest extends TestCase
         $contentType = $response->headers->get('Content-Type');
         $this->assertNotNull($contentType);
         $this->assertStringContainsString('attachment', $response->headers->get('Content-Disposition'));
+
+        // Content-level assertion: XLSX must contain only the assigned
+        // lab's reservation, never the other lab's purpose text.
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($response->getFile()->getPathname()));
+        $sharedStrings = $zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+
+        $this->assertStringContainsString('Praktikum Lab Saya', $sharedStrings);
+        $this->assertStringNotContainsString('Rahasia Lab Lain', $sharedStrings);
     }
 
     public function test_filters_work_correctly_in_pdf(): void

@@ -119,6 +119,27 @@ class MaintenanceReport extends Model
         return $query->where('room_id', $roomId);
     }
 
+    /**
+     * Scope laporan sesuai otorisasi pengguna (plan §3.3).
+     *
+     * Admin global melihat semua; petugas lab hanya laporan pada lab yang
+     * ditugaskan; dosen/mahasiswa hanya laporan miliknya sendiri. Pivot
+     * `lab_assignments` pada non-admin tidak menghasilkan akses apa pun
+     * karena cabang petugas lab mensyaratkan role admin.
+     */
+    public function scopeVisibleTo($query, User $user)
+    {
+        if ($user->isGlobalAdmin()) {
+            return $query;
+        }
+
+        if ($user->isLabOfficer()) {
+            return $query->whereIn('room_id', $user->assignedLabIds());
+        }
+
+        return $query->where('user_id', $user->id);
+    }
+
     public function scopeSearch($query, ?string $q)
     {
         if (! $q) {
@@ -223,7 +244,7 @@ class MaintenanceReport extends Model
 
     public function canBeModifiedBy(User $user): bool
     {
-        if ($user->hasRole('admin')) {
+        if ($user->isGlobalAdmin()) {
             return true;
         }
 

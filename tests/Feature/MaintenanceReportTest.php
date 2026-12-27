@@ -119,7 +119,7 @@ class MaintenanceReportTest extends TestCase
             ->assertSee($report->report_number);
     }
 
-    public function test_petugas_lab_can_manage_all_reports(): void
+    public function test_admin_without_lab_assignment_can_manage_all_reports(): void
     {
         $building = Building::factory()->create();
         $room = Room::factory()->create(['building_id' => $building->id]);
@@ -204,7 +204,7 @@ class MaintenanceReportTest extends TestCase
     public function test_petugas_lab_can_update_and_change_status(): void
     {
         $building = Building::factory()->create();
-        $room = Room::factory()->create(['building_id' => $building->id]);
+        $room = Room::factory()->create(['building_id' => $building->id, 'type' => 'laboratorium']);
         $reporter = $this->makeUser('mahasiswa');
         $report = MaintenanceReport::factory()->for($reporter)->pendingVerification()->create(['room_id' => $room->id]);
         $petugas = $this->makeUser('admin');
@@ -268,6 +268,42 @@ class MaintenanceReportTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('resolution_notes');
+    }
+
+    public function test_assigned_to_must_be_authorized_admin_for_report_room(): void
+    {
+        $assignedLab = Room::factory()->create(['type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['type' => 'laboratorium']);
+        $reporter = $this->makeUser('mahasiswa');
+        $report = MaintenanceReport::factory()->for($reporter)->pendingVerification()->create(['room_id' => $assignedLab->id]);
+
+        $global = $this->makeUser('admin');
+        $assignedOfficer = $this->makeUser('admin');
+        $assignedOfficer->assignedLabs()->attach($assignedLab->id);
+        $otherOfficer = $this->makeUser('admin');
+        $otherOfficer->assignedLabs()->attach($otherLab->id);
+        $mahasiswa = $this->makeUser('mahasiswa');
+
+        // Non-admin and out-of-scope officer are rejected.
+        $this->actingAs($global)->put(route('maintenance-reports.update', $report), [
+            'status' => 'verified',
+            'assigned_to' => $mahasiswa->id,
+        ])->assertSessionHasErrors('assigned_to');
+
+        $this->actingAs($global)->put(route('maintenance-reports.update', $report), [
+            'status' => 'verified',
+            'assigned_to' => $otherOfficer->id,
+        ])->assertSessionHasErrors('assigned_to');
+
+        $this->assertNull($report->fresh()->assigned_to);
+
+        // Assigned officer is accepted.
+        $this->actingAs($global)->put(route('maintenance-reports.update', $report), [
+            'status' => 'verified',
+            'assigned_to' => $assignedOfficer->id,
+        ])->assertRedirect(route('maintenance-reports.show', $report));
+
+        $this->assertSame($assignedOfficer->id, $report->fresh()->assigned_to);
     }
 
     public function test_student_cannot_update_other_students_report(): void

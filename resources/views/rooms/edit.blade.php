@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Edit Ruangan')
 @section('header-title', 'Edit Ruangan')

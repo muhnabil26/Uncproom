@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Dashboard Petugas Lab')
 @section('header-title', 'Petugas Lab')
@@ -69,7 +69,7 @@
     <div class="bg-white border border-[rgba(226,232,240,0.85)] rounded-xl p-5">
         <h3 class="font-semibold text-[#102B22] text-sm mb-4">Laboratorium yang Anda Kelola</h3>
         @if ($assignedLabs->isEmpty())
-        <div class="text-sm text-[#8FA898] py-4">Anda belum ditugaskan ke laboratorium manapun. Hubungi Super Admin untuk penugasan.</div>
+        <div class="text-sm text-[#8FA898] py-4">Anda belum ditugaskan ke laboratorium manapun. Hubungi admin tanpa penugasan lab untuk penugasan.</div>
         @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             @foreach ($assignedLabs as $lab)

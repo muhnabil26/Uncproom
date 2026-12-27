@@ -14,6 +14,7 @@ use App\Notifications\ReservationNotification;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -21,8 +22,13 @@ class ReservationController extends Controller
 {
     public function index(): View
     {
+        $user = auth()->user();
+
+        // Scope di level query: admin global melihat semua, petugas lab hanya
+        // lab yang ditugaskan, mahasiswa/dosen hanya reservasi miliknya.
         $query = Reservation::query()
             ->with(['user:id,name,email', 'room:id,name,code,type,capacity'])
+            ->visibleTo($user)
             ->latest();
 
         $search = request('search');
@@ -36,19 +42,19 @@ class ReservationController extends Controller
         }
 
         $userId = request('user');
-        if ($userId && auth()->user()->hasRole('admin')) {
+        if ($userId && $user->isGlobalAdmin()) {
             $query->where('user_id', $userId);
         }
 
         $reservations = $query->paginate(15)->withQueryString();
-        $users = auth()->user()->hasRole('admin')
+        $users = $user->isGlobalAdmin()
             ? User::with('role')->orderBy('name')->get()
             : [];
 
         return view('reservations.index', compact('reservations', 'users'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $rooms = Room::with('building')->active()->orderBy('name')->get();
         $roomOptions = $rooms->map(function ($r) {
@@ -63,7 +69,44 @@ class ReservationController extends Controller
             ];
         })->values()->toArray();
 
-        return view('reservations.create', compact('rooms', 'roomOptions'));
+        $prefillRoomId = null;
+        $requestedRoomId = $request->query('room_id');
+
+        if ((is_string($requestedRoomId) || is_int($requestedRoomId))
+            && preg_match('/^\d+$/', (string) $requestedRoomId) === 1) {
+            $candidateRoomId = (int) $requestedRoomId;
+
+            if ($rooms->contains(fn (Room $room): bool => (int) $room->id === $candidateRoomId)) {
+                $prefillRoomId = $candidateRoomId;
+            }
+        }
+
+        $prefillDate = null;
+        $requestedDate = $request->query('reservation_date');
+
+        if (is_string($requestedDate)
+            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $requestedDate, $matches) === 1
+            && checkdate((int) $matches[2], (int) $matches[3], (int) $matches[1])) {
+            $parsedDate = Carbon::createFromFormat('!Y-m-d', $requestedDate);
+
+            if (! $parsedDate->lt(Carbon::today())
+                && ! Holiday::whereDate('date', $requestedDate)->exists()) {
+                $prefillDate = $requestedDate;
+            }
+        }
+
+        $now = Carbon::now(config('app.timezone'));
+        $todayMinStart = Reservation::earliestStartForDate(Carbon::today()->format('Y-m-d'), $now);
+        $cutoffNowMinutes = $now->format('H:i');
+
+        return view('reservations.create', compact(
+            'rooms',
+            'roomOptions',
+            'prefillRoomId',
+            'prefillDate',
+            'todayMinStart',
+            'cutoffNowMinutes',
+        ));
     }
 
     /**
@@ -85,6 +128,13 @@ class ReservationController extends Controller
         if (Carbon::parse($data['reservation_date'])->lt(Carbon::today())) {
             return back()
                 ->withErrors(['reservation_date' => 'Tanggal reservasi tidak boleh di masa lalu.'])
+                ->withInput();
+        }
+
+        // Validate 1-hour submission cutoff (date + start_time combined, server time)
+        if (! Reservation::isWithinSubmissionWindow($data['reservation_date'], $data['start_time'])) {
+            return back()
+                ->withErrors(['start_time' => 'Reservasi harus diajukan minimal 1 jam sebelum jam mulai. Jam mulai yang dipilih terlalu dekat dengan waktu sekarang atau sudah lewat.'])
                 ->withInput();
         }
 
@@ -193,12 +243,12 @@ class ReservationController extends Controller
                     actorName: auth()->user()?->name,
                 ));
 
-                // Notifikasi ke reviewer berwenang (Admin)
-                $reviewers = User::active()->whereHas('role', fn ($q) => $q->where('slug', 'admin'))->get();
-                if ($room->type === 'lab') {
-                    $labOfficers = $room->assignedUsers()->where('is_active', true)->get();
-                    $reviewers = $reviewers->merge($labOfficers)->unique('id');
-                }
+                // Notifikasi ke reviewer berwenang (global admin + petugas lab
+                // yang ditugaskan pada ruangan tersebut).
+                $reviewers = User::query()
+                    ->active()
+                    ->reviewersForRoom($room)
+                    ->get();
 
                 foreach ($reviewers as $reviewer) {
                     if ($reviewer->id !== auth()->id()) {
@@ -280,11 +330,9 @@ class ReservationController extends Controller
             return back()->withErrors(['status' => 'Reservasi yang sudah berstatus '.$reservation->status.' tidak dapat diubah lagi.']);
         }
 
-        // Pengguna biasa hanya boleh membatalkan reservasi (tidak boleh approve / reject)
-        $isStaff = auth()->user()->hasRole('admin')
-            || auth()->user()->assignedLabs()->where('rooms.id', $reservation->room_id)->exists();
-
-        if (! $isStaff && $action !== 'cancelled') {
+        // Approve/reject hanya untuk admin global atau petugas lab yang
+        // berwenang; pemilik tetap boleh membatalkan reservasinya sendiri.
+        if ($action !== 'cancelled' && ! auth()->user()->can('approve', $reservation)) {
             abort(403, 'Anda hanya diizinkan untuk membatalkan reservasi.');
         }
 
@@ -325,7 +373,7 @@ class ReservationController extends Controller
                 $applicant = $reservation->user;
                 $actor = auth()->user();
 
-                if ($action === 'approved' && $applicant) {
+                if ($action === 'approved' && $applicant && $applicant->id !== $actor->id) {
                     $applicant->notify(new ReservationNotification(
                         reservation: $reservation,
                         actionType: 'approved',
@@ -333,7 +381,7 @@ class ReservationController extends Controller
                         message: "Pengajuan reservasi ruangan {$reservation->room?->name} pada {$reservation->reservation_date?->format('d M Y')} telah disetujui.",
                         actorName: $actor->name,
                     ));
-                } elseif ($action === 'rejected' && $applicant) {
+                } elseif ($action === 'rejected' && $applicant && $applicant->id !== $actor->id) {
                     $applicant->notify(new ReservationNotification(
                         reservation: $reservation,
                         actionType: 'rejected',
@@ -342,10 +390,19 @@ class ReservationController extends Controller
                         actorName: $actor->name,
                     ));
                 } elseif ($action === 'cancelled') {
-                    // Jika dibatalkan oleh pemohon, beri tahu staf
+                    // Jika dibatalkan oleh pemohon, beri tahu staf berwenang.
+                    // Reviewer yang juga aktor tidak boleh menerima notifikasi
+                    // atas aksinya sendiri.
                     if ($actor->id === $reservation->user_id) {
-                        $reviewers = User::active()->whereHas('role', fn ($q) => $q->where('slug', 'admin'))->get();
+                        $room = $reservation->room;
+                        $reviewers = $room
+                            ? User::query()->active()->reviewersForRoom($room)->get()
+                            : collect();
                         foreach ($reviewers as $reviewer) {
+                            if ($reviewer->id === $actor->id) {
+                                continue;
+                            }
+
                             $reviewer->notify(new ReservationNotification(
                                 reservation: $reservation,
                                 actionType: 'cancelled',
@@ -354,7 +411,7 @@ class ReservationController extends Controller
                                 actorName: $actor->name,
                             ));
                         }
-                    } elseif ($applicant) {
+                    } elseif ($applicant && $applicant->id !== $actor->id) {
                         // Jika dibatalkan oleh admin/staf, beri tahu pemohon
                         $applicant->notify(new ReservationNotification(
                             reservation: $reservation,

@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Edit Kategori')
 @section('header-title', 'Edit ' . $maintenance_category->name)

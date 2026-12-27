@@ -13,13 +13,16 @@ class ReservationPolicy
     }
 
     /**
-     * Detail reservasi dapat dilihat oleh semua pengguna terautentikasi
-     * (read-only) agar status diterima/ditolak transparan. Aksi approve,
-     * reject, cancel, dan delete tetap dibatasi oleh update()/delete().
+     * Detail reservasi hanya boleh dilihat oleh pemilik, admin global, atau
+     * petugas lab yang ditugaskan pada ruangan reservasi tersebut.
      */
     public function view(User $user, Reservation $reservation): bool
     {
-        return true;
+        if ($user->id === $reservation->user_id) {
+            return true;
+        }
+
+        return $user->canProcessReservationForRoom($reservation->room_id);
     }
 
     public function create(User $user): bool
@@ -27,22 +30,22 @@ class ReservationPolicy
         return true;
     }
 
-    /** Approve / reject / cancel */
-    public function update(User $user, Reservation $reservation): bool
+    /** Approve / reject oleh admin global atau petugas lab yang berwenang. */
+    public function approve(User $user, Reservation $reservation): bool
     {
-        if ($user->hasRole('admin')) {
-            return true;
-        }
-        if ($user->assignedLabs()->where('rooms.id', $reservation->room_id)->exists()) {
-            return true;
-        }
-
-        // Owner can cancel own reservation
-        return $user->id === $reservation->user_id;
+        return $user->canProcessReservationForRoom($reservation->room_id);
     }
 
+    /** Cancel oleh pemilik, approve/reject oleh petugas yang berwenang. */
+    public function update(User $user, Reservation $reservation): bool
+    {
+        return $this->approve($user, $reservation)
+            || $user->id === $reservation->user_id;
+    }
+
+    /** Hapus permanen hanya untuk admin global / petugas lab berwenang. */
     public function delete(User $user, Reservation $reservation): bool
     {
-        return $this->update($user, $reservation);
+        return $this->approve($user, $reservation);
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Building;
+use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\Schedule;
 use App\Models\User;
@@ -75,6 +76,73 @@ class CalendarTest extends TestCase
 
         $response->assertOk();
         $this->assertTrue($response->viewData('rooms')->every(fn ($r) => $r->building_id === $b1->id));
+    }
+
+    public function test_month_view_handles_zero_padded_and_invalid_month_parameters(): void
+    {
+        $user = $this->makeUser();
+        $room = Room::factory()->create();
+        $septemberReservation = Reservation::factory()->create([
+            'room_id' => $room->id,
+            'reservation_date' => '2026-09-15',
+            'status' => 'approved',
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('calendar.index', ['view' => 'month', 'date' => '2026-09']));
+
+        $response->assertOk();
+        $this->assertSame(2026, $response->viewData('year'));
+        $this->assertSame(9, $response->viewData('month'));
+        $this->assertContains(
+            $septemberReservation->id,
+            $response->viewData('reservations')->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+
+        foreach (['2026-99', '2026-13', '2026-00'] as $invalidMonth) {
+            $response = $this->actingAs($user)
+                ->get(route('calendar.index', ['view' => 'month', 'date' => $invalidMonth]));
+
+            $response->assertOk();
+            $this->assertSame(now()->year, $response->viewData('year'));
+            $this->assertSame(now()->month, $response->viewData('month'));
+        }
+
+        $response = $this->actingAs($user)
+            ->get(route('calendar.index', ['view' => 'month', 'year' => 2026, 'month' => 13]));
+
+        $response->assertOk();
+        $this->assertSame(now()->year, $response->viewData('year'));
+        $this->assertSame(now()->month, $response->viewData('month'));
+    }
+
+    public function test_invalid_day_and_week_dates_fall_back_without_server_error(): void
+    {
+        $user = $this->makeUser();
+
+        $response = $this->actingAs($user)
+            ->get(route('calendar.index', ['view' => 'day', 'date' => '2026-02-30']));
+        $response->assertOk();
+        $this->assertSame(now()->format('Y-m-d'), $response->viewData('date'));
+
+        foreach (['not-a-date', '2026-13-01'] as $invalidStart) {
+            $response = $this->actingAs($user)
+                ->get(route('calendar.index', ['view' => 'week', 'start' => $invalidStart]));
+
+            $response->assertOk();
+            $dates = $response->viewData('dates');
+            $this->assertCount(7, $dates);
+            $this->assertSame(now()->startOfWeek()->format('Y-m-d'), $dates[0]);
+        }
+
+        // Array-shaped query values must not cause a type error/HTTP 500.
+        $this->actingAs($user)
+            ->get(route('calendar.index', [
+                'view' => ['day'],
+                'room' => ['1'],
+                'building' => ['1'],
+            ]))
+            ->assertOk();
     }
 
     // ── day view ──────────────────────────────────────────────────────────

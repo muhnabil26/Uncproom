@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Building;
+use App\Models\Holiday;
 use App\Models\Reservation;
 use App\Models\Role;
 use App\Models\Room;
 use App\Models\Schedule;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -143,6 +145,93 @@ class CalendarQueryTest extends TestCase
         $this->assertTrue(in_array($friday->id, $ids));
         $this->assertFalse(in_array($nextWeek->id, $ids));
         $this->assertFalse(in_array($lastWeek->id, $ids));
+    }
+
+    public function test_month_view_includes_last_day_reservations_holidays_and_schedules(): void
+    {
+        $room = Room::factory()->create();
+        $user = $this->makeUser();
+        $lastDay = Carbon::create(2026, 9, 30);
+
+        $reservation = Reservation::factory()->create([
+            'room_id' => $room->id,
+            'reservation_date' => $lastDay,
+            'status' => 'approved',
+        ]);
+        $holiday = Holiday::create([
+            'date' => $lastDay,
+            'name' => 'Libur Akhir September',
+        ]);
+        $schedule = Schedule::factory()->create([
+            'room_id' => $room->id,
+            'day' => 'rabu',
+            'effective_start_date' => Carbon::create(2026, 9, 1),
+            'effective_end_date' => $lastDay,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('calendar.index', ['view' => 'month', 'year' => 2026, 'month' => 9]));
+
+        $response->assertOk();
+
+        $reservationIds = $response->viewData('reservations')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $holidayIds = $response->viewData('holidays')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $scheduleIds = $response->viewData('schedules')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $this->assertContains($reservation->id, $reservationIds);
+        $this->assertContains($holiday->id, $holidayIds);
+        $this->assertContains($schedule->id, $scheduleIds);
+    }
+
+    public function test_week_view_includes_last_day_reservations_holidays_and_schedules(): void
+    {
+        $room = Room::factory()->create();
+        $user = $this->makeUser();
+        $weekStart = '2026-09-27';
+        $lastDay = Carbon::create(2026, 10, 3);
+
+        $reservation = Reservation::factory()->create([
+            'room_id' => $room->id,
+            'reservation_date' => $lastDay,
+            'status' => 'approved',
+            'purpose' => 'Uji Akhir Minggu',
+        ]);
+        $holiday = Holiday::create([
+            'date' => $lastDay,
+            'name' => 'Libur Akhir Minggu',
+        ]);
+        $schedule = Schedule::factory()->create([
+            'room_id' => $room->id,
+            'subject_name' => 'Uji Jadwal',
+            'day' => 'sabtu',
+            'effective_start_date' => $lastDay,
+            'effective_end_date' => $lastDay,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('calendar.index', ['view' => 'week', 'start' => $weekStart]));
+
+        $response->assertOk();
+
+        $this->assertContains(
+            $reservation->id,
+            $response->viewData('reservations')->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+        $this->assertContains(
+            $holiday->id,
+            $response->viewData('holidays')->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+        $this->assertContains(
+            $schedule->id,
+            $response->viewData('schedules')->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+
+        // Also prove the week grid renders date-cast models on the last day.
+        $response->assertSee('Uji Akhir Minggu');
+        $response->assertSee('Libur Akhir Minggu');
+        $response->assertSee('Uji Jadwal');
     }
 
     public function test_building_dropdown_runs_constant_queries_and_keeps_order(): void

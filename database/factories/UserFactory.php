@@ -37,11 +37,11 @@ class UserFactory extends Factory
     public function mahasiswa(array $extra = []): static
     {
         return $this->state(fn (array $attributes) => array_merge([
-            'role_id'       => Role::where('slug', 'mahasiswa')->first()?->id ?? 3,
-            'nim'           => fake()->unique()->numerify('##########'),
-            'fakultas'      => ['Matematika', 'Bahasa Indonesia', 'Informatika'][fake()->numberBetween(0, 2)],
+            'role_id' => Role::where('slug', 'mahasiswa')->first()?->id ?? 3,
+            'nim' => fake()->unique()->numerify('##########'),
+            'fakultas' => ['Matematika', 'Bahasa Indonesia', 'Informatika'][fake()->numberBetween(0, 2)],
             'program_studi' => null,
-            'email'         => null,
+            'email' => null,
         ], $extra));
     }
 
@@ -49,15 +49,15 @@ class UserFactory extends Factory
     public function informatika(string $program = 'Sistem Informasi Geografis'): static
     {
         return $this->state(fn (array $attributes) => array_merge([
-            'role_id'       => Role::where('slug', 'mahasiswa')->first()?->id ?? 3,
-            'nim'           => fake()->unique()->numerify('##########'),
-            'fakultas'      => 'Informatika',
+            'role_id' => Role::where('slug', 'mahasiswa')->first()?->id ?? 3,
+            'nim' => fake()->unique()->numerify('##########'),
+            'fakultas' => 'Informatika',
             'program_studi' => $program,
-            'email'         => null,
+            'email' => null,
         ], $attributes));
     }
 
-    public function superAdmin(): static
+    public function globalAdmin(): static
     {
         return $this->state(fn (array $attributes) => [
             'role_id' => Role::where('slug', 'admin')->first()?->id ?? 1,

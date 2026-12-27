@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Tambah Kategori')
 @section('header-title', 'Tambah Kategori Kerusakan')

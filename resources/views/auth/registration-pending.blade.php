@@ -1,4 +1,4 @@
-﻿@extends('layouts.auth')
+@extends('layouts.auth')
 
 @section('title', 'Menunggu Persetujuan')
 
@@ -47,7 +47,7 @@
                 <a href="{{ route('login') }}" class="block w-full py-3 rounded-xl text-sm font-semibold text-center text-white bg-[#087A43] hover:bg-[#066536] shadow-lg shadow-[#087A43]/[25] transition-all duration-300">Kembali ke Halaman Masuk</a>
                 <a href="{{ route('auth.register') }}" class="block w-full py-3 rounded-xl text-sm font-semibold text-center text-[#64756B] bg-white border border-[#E0E9E2] hover:bg-[#F5F8F5] transition-all duration-300">Daftarkan Ulang Akun Lain</a>
             </div>
-            <div class="mt-8 text-center"><p class="text-xs text-white/55">© 2026 UNCP Room — SIRU UC Palopo</p></div>
+            <div class="mt-8 text-center"><p class="text-xs text-[#8FA898]">© 2026 UNCP Room - SIRU UC Palopo</p></div>
         </div>
     </div>
 </div>

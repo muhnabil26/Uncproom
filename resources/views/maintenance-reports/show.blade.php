@@ -1,6 +1,6 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
-@section('title', 'Detail Laporan â€” ' . $maintenance_report->report_number)
+@section('title', 'Detail Laporan — ' . $maintenance_report->report_number)
 @section('header-title', $maintenance_report->report_number)
 
 @section('content')
@@ -193,11 +193,9 @@
                         <div>
                             <label class="block text-xs font-medium text-[#8FA898] mb-1">Tugaskan Petugas</label>
                             <select name="assigned_to" class="w-full px-3 py-2 border border-[rgba(226,232,240,0.9)] rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#087A43]/40">
-                                <option value="">â€” Pilih Petugas â€”</option>
-                                @foreach(\App\Models\User::with('role')->get() as $u)
-                                @if($u->hasRole('admin'))
+                                <option value="">— Pilih Petugas —</option>
+                                @foreach($assignableStaff as $u)
                                 <option value="{{ $u->id }}" {{ $maintenance_report->assigned_to==$u->id?'selected':'' }}>{{ $u->name }}</option>
-                                @endif
                                 @endforeach
                             </select>
                         </div>
@@ -248,19 +246,23 @@
     </div>
 </div>
 
+@can('update', $maintenance_report)
 @push('scripts')
 <script>
 const statusSelect = document.querySelector('select[name="status"]');
 const rejectionBox = document.getElementById('rejectionReasonBox');
 const resolutionBox = document.getElementById('resolutionNotesBox');
 
-statusSelect.addEventListener('change', function(){
-    rejectionBox.classList.toggle('hidden', this.value !== 'rejected');
-    resolutionBox.classList.toggle('hidden', this.value !== 'completed');
-});
+if (statusSelect && rejectionBox && resolutionBox) {
+    statusSelect.addEventListener('change', function(){
+        rejectionBox.classList.toggle('hidden', this.value !== 'rejected');
+        resolutionBox.classList.toggle('hidden', this.value !== 'completed');
+    });
 @if(in_array($maintenance_report->status, ['rejected', 'completed']))
     statusSelect.dispatchEvent(new Event('change'));
 @endif
+}
 </script>
 @endpush
+@endcan
 @endsection

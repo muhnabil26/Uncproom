@@ -1,52 +1,90 @@
-﻿@php
-$days = ['senin','selasa','rabu','kamis','jumat','sabtu'];
-$dayIndexMap = ['senin'=>0,'selasa'=>1,'rabu'=>2,'kamis'=>3,'jumat'=>4,'sabtu'=>5];
+@php
+    $monthStart = \Carbon\Carbon::createFromDate($year, $month, 1)->locale('id');
+    $prevMonthDate = $monthStart->copy()->subMonthNoOverflow();
+    $nextMonthDate = $monthStart->copy()->addMonthNoOverflow();
+    $navBase = array_filter([
+        'view' => 'month',
+        'building' => $buildingId ?: null,
+        'room' => $roomId ?: null,
+    ], fn ($value) => $value !== null && $value !== '');
+    $prevMonthUrl = route('calendar.index', $navBase + ['year' => $prevMonthDate->year, 'month' => $prevMonthDate->month]);
+    $nextMonthUrl = route('calendar.index', $navBase + ['year' => $nextMonthDate->year, 'month' => $nextMonthDate->month]);
+    $currentMonthUrl = route('calendar.index', $navBase + ['year' => now()->year, 'month' => now()->month]);
 @endphp
-<div class="uncp-card overflow-hidden">
-    <table class="calendar-week-table uncp-table w-full">
-        <thead>
-            <tr>
-                <th class="w-40 border-r-2 border-[#E0E9E2]">Ruangan</th>
-                @foreach ($days as $d)
-                <th class="text-center py-3 px-2 font-semibold text-xs uppercase tracking-wider text-[#8FA898]">
-                    {{ ucfirst($d) }}
-                </th>
-                @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($rooms as $room)
-            <tr>
-                <td class="font-medium text-[#102B22] align-top sticky left-0 bg-[#FFFFFF] z-10 py-3 px-4 border-r-2 border-[#E0E9E2]">
-                    {{ $room->name }}
-                    <span class="text-xs text-[#8FA898] block mt-0.5">{{ $room->capacity }} org</span>
-                </td>
-                @foreach ($days as $d)
-                @php
-                    $daySchedules = $schedules->filter(fn($s) => $s->day === $d && $s->room_id === $room->id);
-                    $dayReservations = $reservations->filter(fn($r) => \Carbon\Carbon::parse($r->reservation_date)->isoFormat('dddd') === ucfirst($d) && $r->room_id === $room->id);
-                @endphp
-                <td class="py-2 px-2 align-top min-h-[80px]">
-                    @foreach ($daySchedules as $sched)
-                    <div class="calendar-week-event calendar-week-event--schedule mb-1"
-                         title="{{ $sched->subject_name }} ({{ $sched->start_time }}–{{ $sched->end_time }})">
-                        {{ $sched->start_time }} {{ Str::limit($sched->subject_name, 12) }}
+
+<div class="space-y-4">
+    {{-- Month navigation: previous / next / current month --}}
+    <div class="uncp-card p-3 sm:p-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+            <a href="{{ $prevMonthUrl }}"
+               class="calendar-month-nav-btn"
+               aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </a>
+            <h3 class="text-sm sm:text-base font-bold text-[#102B22] min-w-[8.5rem] text-center">{{ $monthStart->isoFormat('MMMM Y') }}</h3>
+            <a href="{{ $nextMonthUrl }}"
+               class="calendar-month-nav-btn"
+               aria-label="Bulan berikutnya" title="Bulan berikutnya">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+        <a href="{{ $currentMonthUrl }}" class="calendar-month-today-btn">Hari Ini</a>
+    </div>
+
+    @include('calendar.partials.month-grid', [
+        'monthWeeks' => $monthWeeks,
+        'monthDayMeta' => $monthDayMeta,
+        'selectedDate' => $selectedDate,
+        'year' => $year,
+        'month' => $month,
+        'buildingId' => $buildingId,
+        'roomId' => $roomId,
+    ])
+
+    {{-- Selected day detail: reuses the existing day view room cards --}}
+    @if ($selectedDate !== null)
+        @include('calendar.day', [
+            'date' => $selectedDate,
+            'holiday' => $holiday,
+            'rooms' => $rooms,
+            'schedules' => $selectedSchedules,
+            'reservations' => $selectedReservations,
+            'showQuickReserve' => $showQuickReserve,
+            'quickReserveDay' => $quickReserveDay,
+            'showDateCaption' => true,
+        ])
+    @else
+        <div class="uncp-card p-6">
+            <h3 class="text-base font-bold text-[#102B22] leading-tight">Tidak ada tanggal tersedia</h3>
+            <p class="text-xs text-[#8FA898] mt-1">Pilih tanggal pada kalender untuk melihat ketersediaan ruangan. Reservasi kelas hanya dapat diajukan untuk tanggal mendatang yang bukan hari libur.</p>
+            @if ($showQuickReserve ?? false)
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mt-5">
+                @foreach ($rooms as $room)
+                <div class="calendar-day-room-card flex flex-col">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h4 class="font-semibold text-sm text-[#102B22]">{{ $room->name }}</h4>
+                            <p class="text-[11px] text-[#8FA898] mt-0.5">
+                                {{ $room->capacity }} orang · {{ ucfirst($room->type) }}
+                                @if ($room->building)
+                                    · <span class="text-[#087A43]">{{ $room->building->name }}</span>
+                                @endif
+                            </p>
+                        </div>
                     </div>
-                    @endforeach
-                    @foreach ($dayReservations as $res)
-                    @php
-                        $resColor     = $res->status === 'approved' ? 'reservation-approved' : 'reservation-pending';
-                        $resLabel     = $res->status === 'approved' ? '✓' : '◷';
-                    @endphp
-                    <div class="calendar-week-event calendar-week-event--{{ $resColor }} mb-1"
-                         title="{{ $res->purpose }} ({{ $res->start_time }}–{{ $res->end_time }}) · {{ $res->participant_count }} org">
-                        {!! $resLabel !!} {{ $res->start_time }} {{ Str::limit($res->purpose, 10) }}
+                    <div class="mt-auto pt-3 border-t border-[#E0E9E2]">
+                        @include('calendar.partials.quick-reserve-button', [
+                            'room' => $room,
+                            'date' => $quickReserveMonthAnchor['date'] ?? null,
+                            'enabled' => $quickReserveMonthAnchor['enabled'] ?? false,
+                            'disabledReason' => $quickReserveMonthAnchor['disabled_reason'] ?? null,
+                            'showDateCaption' => false,
+                        ])
                     </div>
-                    @endforeach
-                </td>
+                </div>
                 @endforeach
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </div>
+            @endif
+        </div>
+    @endif
 </div>

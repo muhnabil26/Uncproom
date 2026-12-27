@@ -22,7 +22,7 @@ class StudentApprovalTest extends TestCase
 
     // ── authorization ──────────────────────────────────────────────────────
 
-    public function test_approve_requires_super_admin_or_admin_kampus_role(): void
+    public function test_approve_requires_global_admin_role(): void
     {
         $student = User::factory()->create([
             'name' => 'Pending Student',

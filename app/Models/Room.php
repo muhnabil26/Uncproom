@@ -14,6 +14,10 @@ class Room extends Model
 {
     use HasFactory;
 
+    public const TYPE_RUANGAN = 'ruangan';
+
+    public const TYPE_LABORATORIUM = 'laboratorium';
+
     protected $fillable = ['building_id', 'code', 'name', 'type', 'capacity', 'floor', 'description', 'photo', 'is_active'];
 
     protected function casts(): array
@@ -64,7 +68,7 @@ class Room extends Model
 
     public function scopeType($query, ?string $type)
     {
-        if ($type && in_array($type, ['ruangan', 'laboratorium'], true)) {
+        if ($type && in_array($type, [self::TYPE_RUANGAN, self::TYPE_LABORATORIUM], true)) {
             return $query->where('type', $type);
         }
 

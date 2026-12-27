@@ -1,4 +1,4 @@
-﻿<div class="uncp-card overflow-x-auto">
+<div class="uncp-card overflow-x-auto">
     <table class="calendar-week-table uncp-table w-full">
         <thead>
             <tr>
@@ -35,9 +35,10 @@
                         'Senin' => 'senin', 'Selasa' => 'selasa', 'Rabu' => 'rabu',
                         'Kamis' => 'kamis', 'Jumat' => 'jumat', 'Sabtu' => 'sabtu', default => null,
                     };
-                    $schedItems   = $schedules->filter(fn($s) => $s->room_id === $room->id && $s->day === $mappedDay && $s->effective_start_date <= $date && $s->effective_end_date >= $date);
-                    $resItems     = $reservations->filter(fn($r) => $r->reservation_date === $date && $r->room_id === $room->id);
-                    $holiday      = $holidays->firstWhere('date', $date);
+                    $schedItems   = $schedules->filter(fn($s) => $s->room_id === $room->id && $s->day === $mappedDay && $s->effective_start_date?->format('Y-m-d') <= $date && $s->effective_end_date?->format('Y-m-d') >= $date);
+                    $resItems     = $reservations->filter(fn($r) => $r->reservation_date?->format('Y-m-d') === $date && $r->room_id === $room->id);
+                    $holiday      = $holidays->first(fn($h) => \Carbon\Carbon::parse($h->date)->format('Y-m-d') === $date);
+                    $quickReserveCell = $quickReserveDates[$date] ?? ['date' => null, 'enabled' => false, 'disabled_reason' => 'Tidak ada tanggal tersedia'];
                 @endphp
                 <td class="day-cell {{ $isToday ? 'today-col-bg' : '' }}">
                     {{-- Holiday indicator --}}
@@ -61,6 +62,18 @@
                         {{ $res->start_time }} {{ Str::limit($res->purpose, 10) }}
                     </div>
                     @endforeach
+                    @if ($showQuickReserve ?? false)
+                    <div class="mt-2 pt-2 border-t border-[#E0E9E2]/80">
+                        @include('calendar.partials.quick-reserve-button', [
+                            'room' => $room,
+                            'date' => $quickReserveCell['date'],
+                            'enabled' => $quickReserveCell['enabled'],
+                            'disabledReason' => $quickReserveCell['disabled_reason'],
+                            'showDateCaption' => false,
+                            'compact' => true,
+                        ])
+                    </div>
+                    @endif
                 </td>
                 @endforeach
             </tr>
@@ -85,9 +98,9 @@
                     'Senin' => 'senin', 'Selasa' => 'selasa', 'Rabu' => 'rabu',
                     'Kamis' => 'kamis', 'Jumat' => 'jumat', 'Sabtu' => 'sabtu', default => null,
                 };
-                $dScheds    = $schedules->filter(fn($s) => $s->room_id === $room->id && $s->day === $mappedDay && $s->effective_start_date <= $date && $s->effective_end_date >= $date);
-                $dRes       = $reservations->filter(fn($r) => $r->reservation_date === $date && $r->room_id === $room->id);
-                $dHoliday   = $holidays->firstWhere('date', $date);
+                $dScheds    = $schedules->filter(fn($s) => $s->room_id === $room->id && $s->day === $mappedDay && $s->effective_start_date?->format('Y-m-d') <= $date && $s->effective_end_date?->format('Y-m-d') >= $date);
+                $dRes       = $reservations->filter(fn($r) => $r->reservation_date?->format('Y-m-d') === $date && $r->room_id === $room->id);
+                $dHoliday   = $holidays->first(fn($h) => \Carbon\Carbon::parse($h->date)->format('Y-m-d') === $date);
                 $isToday    = $carbon->isToday();
             @endphp
             @if (!$dScheds->isEmpty() || !$dRes->isEmpty() || $dHoliday)
@@ -114,6 +127,17 @@
             @endif
             @endforeach
         </div>
+        @if ($showQuickReserve ?? false)
+        <div class="mt-4 pt-3 border-t border-[#E0E9E2]">
+            @include('calendar.partials.quick-reserve-button', [
+                'room' => $room,
+                'date' => $quickReserveWeekAnchor['date'] ?? null,
+                'enabled' => $quickReserveWeekAnchor['enabled'] ?? false,
+                'disabledReason' => $quickReserveWeekAnchor['disabled_reason'] ?? null,
+                'showDateCaption' => true,
+            ])
+        </div>
+        @endif
     </div>
     @endforeach
 </div>

@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Ajukan Reservasi')
 @section('header-title', 'Ajukan Reservasi')
@@ -94,7 +94,7 @@
                     >
                         <option value="">— Pilih ruangan —</option>
                         @foreach ($rooms as $r)
-                        <option value="{{ $r->id }}" {{ old('room_id') == $r->id ? 'selected' : '' }}>
+                        <option value="{{ $r->id }}" {{ old('room_id', $prefillRoomId ?? '') == $r->id ? 'selected' : '' }}>
                             {{ $r->name }}
                         </option>
                         @endforeach
@@ -127,6 +127,7 @@
                         <input type="date"
                                id="reservation_date"
                                name="reservation_date"
+                               value="{{ old('reservation_date', $prefillDate ?? '') }}"
                                :min="today"
                                required
                                x-model="reservation_date"
@@ -156,6 +157,7 @@
                                    id="start_time"
                                    name="start_time"
                                    required
+                                   :min="startTimeMin"
                                    x-model="start_time"
                                    class="uncp-input pl-9 @error('start_time') error @enderror">
                             <svg class="resumary-input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3"/></svg>
@@ -177,7 +179,19 @@
                             @error('end_time')<p class="uncp-error-text">{{ $message }}</p>@enderror
                         </div>
                     </div>
-                    <p class="text-[11px] text-[#8FA898] mt-2">Durasi: <strong class="text-[#102B22]" x-text="durationText"></strong></p>
+                    <p class="text-[11px] text-[#8FA898] mt-2">
+                        Durasi: <strong class="text-[#102B22]" x-text="durationText"></strong>
+                        <span class="mx-1 text-[#E0E9E2]">•</span>
+                        Pengajuan paling lambat <strong class="text-[#102B22]">1 jam</strong> sebelum jam mulai.
+                    </p>
+                    <p class="text-[11px] text-[#8FA898] mt-1" x-show="reservation_date === today">
+                        <template x-if="todayMinStart">
+                            <span>Untuk hari ini, jam mulai minimal pukul <strong class="text-[#102B22]" x-text="todayMinStart"></strong> (acuan waktu server <strong class="text-[#102B22]" x-text="cutoffNowMinutes"></strong> Asia/Jakarta).</span>
+                        </template>
+                        <template x-if="!todayMinStart">
+                            <span>Tidak ada jam mulai yang valid untuk hari ini; silakan pilih tanggal berikutnya.</span>
+                        </template>
+                    </p>
                 </div>
 
                 {{-- ── Field: Dosen Pengajar (live) ── --}}
@@ -395,7 +409,7 @@
                 <div class="p-5 space-y-2.5 text-sm text-[#64756B]">
                     <div class="flex items-start gap-2">
                         <svg class="w-4 h-4 text-[#EABF26] shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
-                        <p>Pengajuan paling lambat <strong class="text-[#102B22]">H-1</strong> sebelum penggunaan.</p>
+                        <p>Pengajuan paling lambat <strong class="text-[#102B22]">1 jam</strong> sebelum jam mulai reservasi.</p>
                     </div>
                     <div class="flex items-start gap-2">
                         <svg class="w-4 h-4 text-red-400 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
@@ -425,14 +439,16 @@
 function reservationForm() {
     return {
         rooms: @json($roomOptions),
-        room_id: @json(old('room_id', '')),
-        reservation_date: @json(old('reservation_date', '')),
+        room_id: @json(old('room_id', $prefillRoomId ?? '')),
+        reservation_date: @json(old('reservation_date', $prefillDate ?? '')),
         start_time: @json(old('start_time', '')),
         end_time: @json(old('end_time', '')),
         participant_count: @json(old('participant_count', '')),
         purpose: @json(old('purpose', '')),
         lecturer_name: @json(old('lecturer_name', '')),
         today: '{{ date('Y-m-d') }}',
+        todayMinStart: @json($todayMinStart ?? null),
+        cutoffNowMinutes: @json($cutoffNowMinutes ?? '-'),
         selectedRoom: null,
         isHoliday: false,
         dayLabel: '',
@@ -509,6 +525,10 @@ function reservationForm() {
         get roomSelected() { return !!this.room_id; },
         get dateSelected() { return !!this.reservation_date; },
         get detailsComplete() { return !!this.purpose && this.purpose.length >= 10; },
+
+        get startTimeMin() {
+            return this.reservation_date === this.today ? this.todayMinStart : null;
+        },
 
         get hasTimeConflict() {
             if (!this.start_time || !this.end_time || this.roomSchedules.length === 0) return false;

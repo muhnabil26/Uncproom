@@ -17,7 +17,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class MaintenanceReportController extends Controller
 {
@@ -25,13 +28,8 @@ class MaintenanceReportController extends Controller
     {
         $user = Auth::user();
         $query = MaintenanceReport::with(['category', 'building', 'room', 'reporter', 'assignedUser'])
+            ->visibleTo($user)
             ->latest();
-
-        if ($user->hasRole('admin')) {
-            // Admin sees all reports
-        } else {
-            $query->where('user_id', $user->id);
-        }
 
         if ($request->filled('status')) {
             $query->byStatus($request->status);
@@ -91,9 +89,15 @@ class MaintenanceReportController extends Controller
 
         $report->refresh();
 
-        // Notify admins
+        // Notify only reviewers authorized for the report room
+        // (global admin + lab officer assigned to that room).
         $actorName = $user->name;
-        User::whereHas('role', fn ($q) => $q->where('slug', 'admin'))
+        $reviewers = $report->room !== null
+            ? User::query()->active()->reviewersForRoom($report->room)->get()
+            : collect();
+
+        $reviewers
+            ->reject(fn (User $admin) => $admin->id === $user->id)
             ->each(function (User $admin) use ($report, $actorName): void {
                 $admin->notify((new MaintenanceReportNotification(
                     $report,
@@ -119,11 +123,87 @@ class MaintenanceReportController extends Controller
             'statusHistories' => fn ($q) => $q->with('user')->orderByDesc('created_at'),
         ]);
 
-        return view('maintenance-reports.show', compact('maintenance_report'));
+        $assignableStaff = $maintenance_report->room !== null
+            ? User::query()->assignableMaintenanceStaff($maintenance_report->room)->orderBy('name')->get()
+            : collect();
+
+        return view('maintenance-reports.show', compact('maintenance_report', 'assignableStaff'));
+    }
+
+    /**
+     * Serve a maintenance attachment only to users authorized to view
+     * the parent report. Files remain on the public disk physically;
+     * this route is the authorized delivery path (see Stage 4 report
+     * for the residual risk of direct /storage/ URLs).
+     */
+    public function downloadAttachment(MaintenanceReport $maintenance_report, MaintenanceAttachment $attachment): BinaryFileResponse
+    {
+        Gate::authorize('view', $maintenance_report);
+
+        abort_unless($attachment->maintenance_report_id === $maintenance_report->id, 404);
+
+        $path = Storage::disk('public')->path($attachment->file_path);
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, [
+            'Content-Type' => $attachment->mime_type ?: mime_content_type($path) ?: 'application/octet-stream',
+            'Content-Disposition' => $this->attachmentContentDisposition($attachment),
+        ]);
+    }
+
+    /**
+     * Build a safe inline Content-Disposition header from the
+     * client-controlled attachment name. HeaderUtils handles quoting and
+     * RFC 5987 encoding; the fallback is ASCII-only and extension-preserving.
+     */
+    private function attachmentContentDisposition(MaintenanceAttachment $attachment): string
+    {
+        $extension = strtolower((string) pathinfo((string) $attachment->file_name, PATHINFO_EXTENSION));
+
+        if (preg_match('/^[a-z0-9]{1,10}$/', $extension) !== 1) {
+            $extension = strtolower((string) pathinfo((string) $attachment->file_path, PATHINFO_EXTENSION));
+        }
+
+        if (preg_match('/^[a-z0-9]{1,10}$/', $extension) !== 1) {
+            $extension = '';
+        }
+
+        $filename = (string) $attachment->file_name;
+        $filename = str_replace(['/', '\\'], ' ', $filename);
+        $filename = preg_replace('/[\x00-\x1F\x7F]/u', '', $filename) ?? '';
+        $filename = trim(preg_replace('/\s+/', ' ', $filename) ?? '');
+
+        if ($filename === '' || $filename === '.' || $filename === '..') {
+            $filename = 'lampiran-'.$attachment->id;
+        }
+
+        if ($extension !== '' && ! str_ends_with(strtolower($filename), '.'.$extension)) {
+            $filename .= '.'.$extension;
+        }
+
+        $fallback = Str::ascii($filename);
+        $fallback = preg_replace('/[^A-Za-z0-9._ ()\-]+/', '_', $fallback) ?? '';
+        $fallback = trim($fallback, ' ._');
+
+        if ($fallback === '') {
+            $fallback = 'lampiran-'.$attachment->id;
+        }
+
+        if ($extension !== '' && ! str_ends_with(strtolower($fallback), '.'.$extension)) {
+            $fallback .= '.'.$extension;
+        }
+
+        return HeaderUtils::makeDisposition(
+            HeaderUtils::DISPOSITION_INLINE,
+            $filename,
+            $fallback,
+        );
     }
 
     public function update(UpdateMaintenanceReportRequest $request, MaintenanceReport $maintenance_report): RedirectResponse
     {
+        Gate::authorize('update', $maintenance_report);
+
         $user = Auth::user();
         $validated = $request->validated();
 
@@ -243,9 +323,22 @@ class MaintenanceReportController extends Controller
             }
         }
 
-        // Notify all admins
-        User::whereHas('role', fn ($q) => $q->where('slug', 'admin'))
-            ->where('id', '!=', $actor->id)
+        // Notify only reviewers authorized for the report room,
+        // excluding the actor and anyone already notified above.
+        $alreadyNotified = collect(array_filter([
+            $report->user_id !== $actor->id ? $report->user_id : null,
+            $report->assigned_to && $report->assigned_to !== $actor->id
+                && in_array($newStatus, ['being_inspected', 'awaiting_repair', 'being_repaired', 'completed'], true)
+                ? $report->assigned_to
+                : null,
+        ]));
+
+        $reviewers = $report->room !== null
+            ? User::query()->active()->reviewersForRoom($report->room)->get()
+            : collect();
+
+        $reviewers
+            ->reject(fn (User $admin) => $admin->id === $actor->id || $alreadyNotified->contains($admin->id))
             ->each(function (User $admin) use ($report, $notif, $actor): void {
                 $admin->notify(
                     (new MaintenanceReportNotification(

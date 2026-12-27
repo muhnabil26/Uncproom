@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Room;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,10 @@ class UpdateRoomRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $room = $this->route('room');
+
+        return $room instanceof Room
+            && ($this->user()?->can('update', $room) ?? false);
     }
 
     public function rules(): array
@@ -23,7 +27,7 @@ class UpdateRoomRequest extends FormRequest
                 'string',
                 'max:50',
                 Rule::unique('rooms', 'code')
-                    ->where('building_id', $room?->building_id)
+                    ->where('building_id', $this->input('building_id', $room?->building_id))
                     ->ignore($room?->id),
             ],
             'name' => ['required', 'string', 'max:255'],

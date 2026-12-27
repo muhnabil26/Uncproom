@@ -29,7 +29,7 @@ class ReportsController extends Controller
         $status = $request->query('status');
 
         // Authorization check for export scope based on role
-        $canExportAll = $user->hasRole('admin');
+        $canExportAll = $user->isGlobalAdmin();
 
         return view('reports.index', compact(
             'type', 'startDate', 'endDate', 'buildingId', 'roomId', 'status',
@@ -157,25 +157,21 @@ class ReportsController extends Controller
      * comparisons from whereDate() (which wraps the column in a
      * function and bypasses the reservations_reservation_date_index
      * added in Stage A) to direct DATE-column comparisons.
+     *
+     * Scope is applied BEFORE filters so a filter can never widen access
+     * (plan §3.2): global admin = all, lab officer = assigned labs only,
+     * dosen/mahasiswa = own reservations only.
      */
     private function scopedQuery(object $user, array $filters): Builder
     {
         $query = Reservation::query()
             ->with(['user:id,name,email,role_id', 'room:id,name,code,type,capacity,building'])
             ->whereNotNull('reservation_date')
+            ->visibleTo($user)
             ->orderBy('reservation_date', 'desc')
             // Stable tie-breaker required by maatwebsite/excel FromQuery chunking
             // (avoids row skipping/duplication when reservation_date + created_at tie).
             ->orderBy('id', 'asc');
-
-        // Role-based access control for data scope
-        if ($user->hasRole('mahasiswa')) {
-            $query->where('user_id', $user->id);
-        } elseif ($user->hasRole('dosen')) {
-            $query->where('user_id', $user->id);
-        } elseif (! $user->hasRole('admin')) {
-            abort(403, 'Unauthorized access to reports.');
-        }
 
         // Apply filters — use direct DATE comparisons so the index added in
         // Stage A (reservations_reservation_date_index) is actually used.

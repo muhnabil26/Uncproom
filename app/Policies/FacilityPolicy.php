@@ -19,16 +19,16 @@ class FacilityPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasRole('admin');
+        return $user->isGlobalAdmin();
     }
 
     public function update(User $user, Facility $facility): bool
     {
-        return $user->hasRole('admin');
+        return $user->isGlobalAdmin();
     }
 
     public function delete(User $user, Facility $facility): bool
     {
-        return $user->hasRole('admin');
+        return $user->isGlobalAdmin();
     }
 }

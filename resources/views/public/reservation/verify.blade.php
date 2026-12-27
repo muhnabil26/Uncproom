@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kode Verifikasi Reservasi | UNCP Room</title>
+    <title>UNCP Room — Kode Verifikasi Reservasi</title>
+    @include('partials.favicon')
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen flex items-center justify-center px-4 py-8">
@@ -22,7 +23,7 @@
 
                 <div class="p-6 space-y-4">
                     <div class="aspect-square bg-white border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center">
-                        <img src="{{ route('qr.show', $token) }}"
+                        <img src="{{ route('qr.generate', $token) }}"
                              alt="QR Code"
                              class="w-48 h-48 object-contain">
                     </div>

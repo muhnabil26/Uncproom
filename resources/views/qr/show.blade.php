@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'QR Code Reservasi')
 @section('header-title', 'QR Code')
@@ -24,7 +24,11 @@
         <div class="uncp-card p-6">
             <h3 class="font-semibold text-[#102B22] mb-4">Scan QR Code untuk Verifikasi</h3>
             <div class="flex justify-center mb-6">
-                {!! $qrCode ?? '<div class="w-48 h-48 bg-[#FFFFFF] rounded-lg flex items-center justify-center text-[#8FA898] text-sm">QR Code tidak tersedia</div>' !!}
+                @if ($qrCode)
+                <img src="{{ $qrCode }}" alt="QR Code Reservasi" width="192" height="192" class="w-48 h-48 bg-[#FFFFFF] rounded-lg p-1">
+                @else
+                <div class="w-48 h-48 bg-[#FFFFFF] rounded-lg flex items-center justify-center text-[#8FA898] text-sm">QR Code tidak tersedia</div>
+                @endif
             </div>
             <div class="text-center space-y-1">
                 <p class="text-sm text-[#8FA898]">Token: <code class="font-mono text-xs bg-[#FFFFFF] px-2 py-0.5 rounded text-[#087A43]">{{ $reservation->verification_token }}</code></p>

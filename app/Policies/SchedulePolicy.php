@@ -24,19 +24,11 @@ class SchedulePolicy
 
     public function update(User $user, Schedule $schedule): bool
     {
-        if ($user->hasRole('admin')) {
-            return true;
-        }
-        if ($user->assignedLabs()->where('rooms.id', $schedule->room_id)->exists()) {
-            return true;
-        }
-
-        return false;
+        return $user->canManageRoomId($schedule->room_id);
     }
 
     public function delete(User $user, Schedule $schedule): bool
     {
-        return $user->hasRole('admin') ||
-            $user->assignedLabs()->where('rooms.id', $schedule->room_id)->exists();
+        return $user->canManageRoomId($schedule->room_id);
     }
 }

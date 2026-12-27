@@ -31,7 +31,7 @@ class DashboardStatisticsTest extends TestCase
         ]);
     }
 
-    public function test_super_admin_dashboard_shows_all_campus_statistics(): void
+    public function test_global_admin_dashboard_shows_all_campus_statistics(): void
     {
         $admin = $this->makeUser('admin');
         Building::factory()->count(2)->create();
@@ -207,14 +207,39 @@ class DashboardStatisticsTest extends TestCase
         $response->assertSee('Disetujui');
         $response->assertSee('Disetujui oleh admin');
 
-        // Other student can view the detail page read-only, without action buttons
+        // Mahasiswa lain tidak boleh membuka detail/timeline reservasi ini.
         $otherStudent = $this->makeUser('mahasiswa');
-        $readOnlyResponse = $this->actingAs($otherStudent)->get(route('reservations.show', $reservation));
-        $readOnlyResponse->assertOk();
-        $readOnlyResponse->assertSee('Timeline Riwayat Aktivitas');
-        $readOnlyResponse->assertDontSee('name="status" value="approved"', false);
-        $readOnlyResponse->assertDontSee('name="status" value="rejected"', false);
-        $readOnlyResponse->assertDontSee('name="status" value="cancelled"', false);
+        $this->actingAs($otherStudent)
+            ->get(route('reservations.show', $reservation))
+            ->assertForbidden();
+    }
+
+    public function test_lab_officer_dashboard_only_shows_assigned_lab_reservations(): void
+    {
+        $petugas = $this->makeUser('admin');
+        $assignedLab = Room::factory()->create(['name' => 'Lab Ditugaskan', 'type' => 'laboratorium']);
+        $otherLab = Room::factory()->create(['name' => 'Lab Lain', 'type' => 'laboratorium']);
+        $petugas->assignedLabs()->attach($assignedLab->id);
+
+        Reservation::factory()->create([
+            'room_id' => $assignedLab->id,
+            'purpose' => 'Praktikum Jaringan',
+            'status' => 'pending',
+        ]);
+        Reservation::factory()->create([
+            'room_id' => $otherLab->id,
+            'purpose' => 'Praktikum Basis Data',
+            'status' => 'pending',
+        ]);
+
+        $response = $this->actingAs($petugas)->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertViewIs('dashboard.lab');
+        $response->assertSee('Dashboard Petugas Laboratorium');
+        $response->assertSee('Praktikum Jaringan');
+        $response->assertDontSee('Praktikum Basis Data');
+        $this->assertSame(1, $response->viewData('stats')['total_reservations']);
     }
 
     // ── Dashboard Dosen: Daftar Ruangan yang Telah Disetujui ───────────────

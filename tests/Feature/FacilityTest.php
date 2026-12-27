@@ -20,7 +20,7 @@ class FacilityTest extends TestCase
 
     private function makeAdmin(): User
     {
-        return User::factory()->superAdmin()->create();
+        return User::factory()->globalAdmin()->create();
     }
 
     private function makeMahasiswa(): User
@@ -34,11 +34,11 @@ class FacilityTest extends TestCase
         $this->get(route('facilities.index'))->assertRedirect(route('login'));
     }
 
-    // ── listing (any auth user) ──────────────────────────────────────────
-    public function test_any_authenticated_user_can_list_facilities(): void
+    // ── listing (global admin only) ──────────────────────────────────────
+    public function test_global_admin_can_list_facilities(): void
     {
         Facility::factory()->count(5)->create();
-        $user = User::factory()->create();
+        $user = $this->makeAdmin();
 
         $this->actingAs($user)
             ->get(route('facilities.index'))
@@ -50,7 +50,7 @@ class FacilityTest extends TestCase
     {
         Facility::factory()->create(['name' => 'Proyektor Epson']);
         Facility::factory()->create(['name' => 'AC Split']);
-        $user = User::factory()->create();
+        $user = $this->makeAdmin();
 
         $response = $this->actingAs($user)
             ->get(route('facilities.index', ['search' => 'Proyektor']));
@@ -63,7 +63,7 @@ class FacilityTest extends TestCase
     {
         Facility::factory()->create(['is_active' => true]);
         Facility::factory()->create(['is_active' => false]);
-        $user = User::factory()->create();
+        $user = $this->makeAdmin();
 
         $response = $this->actingAs($user)
             ->get(route('facilities.index', ['filter' => 'nonaktif']));

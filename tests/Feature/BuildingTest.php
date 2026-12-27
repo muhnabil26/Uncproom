@@ -19,7 +19,7 @@ class BuildingTest extends TestCase
 
     private function makeAdmin(): User
     {
-        return User::factory()->superAdmin()->create();
+        return User::factory()->globalAdmin()->create();
     }
 
     private function makeMahasiswa(): User
@@ -134,10 +134,10 @@ class BuildingTest extends TestCase
     }
 
     // ── read ──────────────────────────────────────────────────────────────
-    public function test_any_logged_in_user_can_view_building_detail(): void
+    public function test_global_admin_can_view_building_detail(): void
     {
         $building = Building::factory()->create();
-        $user = $this->makeMahasiswa();
+        $user = $this->makeAdmin();
 
         $this->actingAs($user)
             ->get(route('buildings.show', $building))

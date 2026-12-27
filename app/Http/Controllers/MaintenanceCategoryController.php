@@ -11,17 +11,17 @@ use Illuminate\View\View;
 class MaintenanceCategoryController extends Controller
 {
     /**
-     * Defense-in-depth: kategori hanya boleh dikelola admin,
+     * Defense-in-depth: kategori hanya boleh dikelola admin global,
      * bahkan jika middleware route pernah dilewatkan.
      */
-    private function authorizeAdmin(): void
+    private function authorizeGlobalAdmin(): void
     {
-        abort_unless(Auth::user()?->hasRole('admin'), 403, 'Unauthorized action.');
+        abort_unless(Auth::user()?->isGlobalAdmin() ?? false, 403, 'Unauthorized action.');
     }
 
     public function index(): View
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         $categories = MaintenanceCategory::orderBy('name')->paginate(15);
 
@@ -30,14 +30,14 @@ class MaintenanceCategoryController extends Controller
 
     public function create(): View
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         return view('maintenance-categories.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -64,14 +64,14 @@ class MaintenanceCategoryController extends Controller
 
     public function edit(MaintenanceCategory $maintenance_category): View
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         return view('maintenance-categories.edit', compact('maintenance_category'));
     }
 
     public function update(Request $request, MaintenanceCategory $maintenance_category): RedirectResponse
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:maintenance_categories,name,'.$maintenance_category->id],
@@ -91,7 +91,7 @@ class MaintenanceCategoryController extends Controller
 
     public function destroy(MaintenanceCategory $maintenance_category): RedirectResponse
     {
-        $this->authorizeAdmin();
+        $this->authorizeGlobalAdmin();
 
         $maintenance_category->delete();
 
